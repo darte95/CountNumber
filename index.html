@@ -152,7 +152,10 @@ body{font-family:'Nunito','Segoe UI',sans-serif;}
     </div>
 
     <div class="khist" style="margin-top:12px;">
-      <div class="khist-title"><i class="ti ti-database" style="font-size:14px" aria-hidden="true"></i> ประวัติทั้งหมด (Firestore)</div>
+      <div class="khist-title" style="justify-content: space-between;">
+        <span><i class="ti ti-database" style="font-size:14px" aria-hidden="true"></i> ประวัติทั้งหมด (Firestore)</span>
+        <button onclick="clearHistory()" style="background:#e21b3c;color:#fff;border:none;border-radius:6px;padding:4px 10px;font-size:11px;cursor:pointer;font-weight:700;transition:all .2s;" onmouseover="this.style.filter='brightness(1.2)'" onmouseout="this.style.filter='none'">ล้างประวัติ</button>
+      </div>
       <div id="histListFull"><div class="khist-empty">กำลังโหลด...</div></div>
     </div>
   </div>
@@ -160,7 +163,7 @@ body{font-family:'Nunito','Segoe UI',sans-serif;}
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, doc, onSnapshot, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, doc, onSnapshot, setDoc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyC7yMdPOHmAWFt4rorvObO7fOAILemgq6M",
@@ -399,6 +402,27 @@ async function loadHistory() {
 }
 
 window.showHistory = loadHistory;
+
+window.clearHistory = async function() {
+  if(!fbReady) return;
+  if(!confirm("คุณต้องการล้างประวัติทั้งหมดใช่หรือไม่?")) return;
+  
+  const el = document.getElementById('histListFull');
+  el.innerHTML = '<div class="khist-empty">กำลังลบ...</div>';
+  
+  try {
+    const q = query(collection(db,'count20_games'));
+    const snap = await getDocs(q);
+    const deletePromises = [];
+    snap.forEach(d => {
+      deletePromises.push(deleteDoc(doc(db, 'count20_games', d.id)));
+    });
+    await Promise.all(deletePromises);
+    loadHistory();
+  } catch(e) {
+    el.innerHTML = '<div class="khist-empty">ลบประวัติไม่สำเร็จ</div>';
+  }
+};
 
 window.restart = async function() {
   const initialState = {
