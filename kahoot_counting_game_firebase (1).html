@@ -1,0 +1,327 @@
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Nunito','Segoe UI',sans-serif;}
+.kw{background:#46178f;min-height:600px;padding:16px;border-radius:16px;}
+.ktop{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+.klogo{background:#fff;color:#46178f;font-weight:900;font-size:15px;padding:6px 14px;border-radius:8px;letter-spacing:1px;}
+.kfb{font-size:11px;color:rgba(255,255,255,0.6);display:flex;align-items:center;gap:5px;}
+.kfb-dot{width:7px;height:7px;border-radius:50%;background:#39d353;}
+.kfb-dot.offline{background:#f55;}
+
+.kplayers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+.kpc{border-radius:12px;padding:12px 14px;cursor:default;transition:all .2s;}
+.kpc.p1{background:#e21b3c;}
+.kpc.p2{background:#1368ce;}
+.kpc.active{outline:4px solid #fff;transform:scale(1.03);}
+.kpc-tag{font-size:10px;font-weight:700;color:rgba(255,255,255,0.75);text-transform:uppercase;letter-spacing:.08em;}
+.kpc-name{font-size:16px;font-weight:800;color:#fff;margin:3px 0 2px;}
+.kpc-wins{font-size:11px;color:rgba(255,255,255,0.7);}
+.kpc-turn{display:inline-block;background:rgba(255,255,255,0.25);color:#fff;font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px;margin-top:4px;}
+
+.kgrid-wrap{background:rgba(255,255,255,0.1);border-radius:12px;padding:12px;margin-bottom:14px;}
+.kgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;}
+.knum{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:8px;font-size:13px;font-weight:700;background:rgba(255,255,255,0.15);color:rgba(255,255,255,0.6);transition:all .25s;}
+.knum.p1{background:#e21b3c;color:#fff;}
+.knum.p2{background:#1368ce;color:#fff;}
+.knum.next{background:#ffcc00;color:#46178f;animation:pulse .8s infinite alternate;}
+@keyframes pulse{from{transform:scale(1);}to{transform:scale(1.12);}}
+.knum.done20p1{background:#e21b3c;color:#fff;outline:3px solid #ffcc00;}
+.knum.done20p2{background:#1368ce;color:#fff;outline:3px solid #ffcc00;}
+
+.kaction{background:rgba(255,255,255,0.12);border-radius:12px;padding:14px;margin-bottom:10px;}
+.kturn-txt{color:rgba(255,255,255,0.85);font-size:12px;font-weight:600;margin-bottom:10px;text-align:center;}
+.kturn-name{color:#ffcc00;font-size:16px;font-weight:800;}
+.kbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.kbtn{padding:14px 0;border-radius:10px;border:none;font-size:20px;font-weight:900;cursor:pointer;transition:all .15s;color:#fff;}
+.kbtn.b1{background:#e21b3c;}
+.kbtn.b2{background:#1368ce;}
+.kbtn.b3{background:#26890c;}
+.kbtn:hover{filter:brightness(1.15);transform:scale(1.04);}
+.kbtn:active{transform:scale(0.96);}
+.kbtn:disabled{opacity:.3;cursor:not-allowed;transform:none;filter:none;}
+
+.kinfo{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+.klast{font-size:12px;color:rgba(255,255,255,0.7);}
+.klast span{color:#ffcc00;font-weight:700;}
+.kremain{background:#ffcc00;color:#46178f;font-size:12px;font-weight:800;padding:4px 10px;border-radius:20px;}
+
+.kgoal-wrap{display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:10px;}
+.kgoal-lbl{font-size:12px;color:rgba(255,255,255,0.7);}
+.kgoal-btn{padding:5px 14px;border-radius:20px;border:2px solid rgba(255,255,255,0.3);background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.75);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;}
+.kgoal-btn.on{background:#ffcc00;color:#46178f;border-color:#ffcc00;}
+
+.kresult{background:#46178f;border-radius:16px;padding:32px 20px;text-align:center;}
+.kres-crown{font-size:52px;margin-bottom:8px;display:block;}
+.kres-title{font-size:24px;font-weight:900;color:#ffcc00;margin-bottom:6px;}
+.kres-sub{font-size:14px;color:rgba(255,255,255,0.8);margin-bottom:20px;}
+.kres-scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+.kres-score{border-radius:10px;padding:12px;color:#fff;}
+.kres-score.p1{background:#e21b3c;}
+.kres-score.p2{background:#1368ce;}
+.kres-score-name{font-size:12px;font-weight:700;opacity:.8;}
+.kres-score-n{font-size:26px;font-weight:900;}
+.kres-score-lbl{font-size:11px;opacity:.7;}
+.kres-btn{background:#ffcc00;color:#46178f;border:none;border-radius:10px;padding:12px 28px;font-size:15px;font-weight:900;cursor:pointer;transition:all .15s;margin: 0 5px;}
+.kres-btn:hover{filter:brightness(1.1);}
+.kres-btn.sec{background:rgba(255,255,255,0.15);color:#fff;font-weight:700;}
+
+.khist{background:rgba(255,255,255,0.08);border-radius:12px;padding:12px;margin-top:10px;}
+.khist-title{font-size:12px;font-weight:800;color:rgba(255,255,255,0.6);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:flex;align-items:center;gap:6px;}
+.khist-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:0.5px solid rgba(255,255,255,0.1);}
+.khist-row:last-child{border-bottom:none;}
+.khist-time{font-size:11px;color:rgba(255,255,255,0.5);}
+.khist-who{font-size:12px;font-weight:700;color:#fff;}
+.khist-res{font-size:11px;font-weight:700;padding:2px 8px;border-radius:10px;}
+.khist-res.w{background:#26890c;color:#fff;}
+.khist-res.l{background:#e21b3c;color:#fff;}
+.khist-empty{font-size:12px;color:rgba(255,255,255,0.4);text-align:center;padding:8px 0;}
+</style>
+
+<div class="kw">
+  <div class="ktop">
+    <div class="klogo">COUNT20</div>
+    <div id="fbStatus" class="kfb"><span class="kfb-dot offline" id="fbDot"></span><span id="fbTxt">กำลังเชื่อมต่อ...</span></div>
+  </div>
+
+  <div id="mainGame">
+    <div class="kgoal-wrap">
+      <span class="kgoal-lbl">นับถึง 20 คือ:</span>
+      <button class="kgoal-btn on" id="gLose" onclick="setGoal('lose')">ผู้แพ้</button>
+      <button class="kgoal-btn" id="gWin" onclick="setGoal('win')">ผู้ชนะ</button>
+    </div>
+
+    <div class="kplayers">
+      <div class="kpc p1 active" id="c0">
+        <div class="kpc-tag">ผู้เล่น 1</div>
+        <div class="kpc-name">🔴 แดง</div>
+        <div class="kpc-wins" id="w0">ชนะ 0 ครั้ง</div>
+        <span class="kpc-turn" id="t0">เทิร์นนี้</span>
+      </div>
+      <div class="kpc p2" id="c1">
+        <div class="kpc-tag">ผู้เล่น 2</div>
+        <div class="kpc-name">🔵 น้ำเงิน</div>
+        <div class="kpc-wins" id="w1">ชนะ 0 ครั้ง</div>
+        <span class="kpc-turn" id="t1" style="display:none">เทิร์นนี้</span>
+      </div>
+    </div>
+
+    <div class="kgrid-wrap">
+      <div class="kgrid" id="numGrid"></div>
+    </div>
+
+    <div class="kinfo">
+      <div class="klast" id="lastMove">เริ่มเกมใหม่ — ผู้เล่น 1 ไปก่อน</div>
+      <div class="kremain">เหลือ: <span id="rem">20</span></div>
+    </div>
+
+    <div class="kaction">
+      <div class="kturn-txt">เทิร์นของ: <span class="kturn-name" id="turnName">🔴 แดง</span></div>
+      <div class="kbtns">
+        <button class="kbtn b1" id="b1" onclick="pick(1)">+1</button>
+        <button class="kbtn b2" id="b2" onclick="pick(2)">+2</button>
+        <button class="kbtn b3" id="b3" onclick="pick(3)">+3</button>
+      </div>
+    </div>
+
+    <div class="khist">
+      <div class="khist-title"><i class="ti ti-history" style="font-size:14px" aria-hidden="true"></i> ประวัติเกม</div>
+      <div id="histList"><div class="khist-empty">ยังไม่มีประวัติ</div></div>
+    </div>
+  </div>
+
+  <div id="resultScreen" style="display:none;">
+    <div class="kresult">
+      <span class="kres-crown" id="rCrown">🏆</span>
+      <div class="kres-title" id="rTitle">ผู้เล่น 1 ชนะ!</div>
+      <div class="kres-sub" id="rSub">เพราะผู้เล่น 2 นับถึง 20</div>
+      <div class="kres-scores">
+        <div class="kres-score p1">
+          <div class="kres-score-name">🔴 แดง</div>
+          <div class="kres-score-n" id="rs0">0</div>
+          <div class="kres-score-lbl">ครั้งที่ชนะ</div>
+        </div>
+        <div class="kres-score p2">
+          <div class="kres-score-name">🔵 น้ำเงิน</div>
+          <div class="kres-score-n" id="rs1">0</div>
+          <div class="kres-score-lbl">ครั้งที่ชนะ</div>
+        </div>
+      </div>
+      <button class="kres-btn" onclick="restart()">เล่นอีกรอบ</button>
+      <button class="kres-btn sec" onclick="showHistory()">ดูประวัติ</button>
+    </div>
+
+    <div class="khist" style="margin-top:12px;">
+      <div class="khist-title"><i class="ti ti-database" style="font-size:14px" aria-hidden="true"></i> ประวัติทั้งหมด (Firestore)</div>
+      <div id="histListFull"><div class="khist-empty">กำลังโหลด...</div></div>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+const firebaseConfig = {
+  apiKey: "AIzaSyC7yMdPOHmAWFt4rorvObO7fOAILemgq6M",
+  authDomain: "iot1-d8749.firebaseapp.com",
+  databaseURL: "https://iot1-d8749-default-rtdb.firebaseio.com",
+  projectId: "iot1-d8749",
+  storageBucket: "iot1-d8749.firebasestorage.app",
+  messagingSenderId: "813207054009",
+  appId: "1:813207054009:web:63c10ed387227af4e85d68",
+  measurementId: "G-8ECH4W0LRN"
+};
+
+let app, db, fbReady = false;
+try {
+  app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+  fbReady = true;
+  document.getElementById('fbDot').className = 'kfb-dot';
+  document.getElementById('fbTxt').textContent = 'Firebase พร้อม';
+} catch(e) {
+  document.getElementById('fbTxt').textContent = 'ออฟไลน์';
+}
+
+const names = ['🔴 แดง', '🔵 น้ำเงิน'];
+let current = 0, turn = 0, scores = [0,0], goal = 'lose', history = [];
+
+function buildGrid() {
+  const g = document.getElementById('numGrid');
+  g.innerHTML = '';
+  for(let i=1;i<=20;i++){
+    const d = document.createElement('div');
+    d.className = 'knum'; d.id = 'n'+i; d.textContent = i;
+    g.appendChild(d);
+  }
+}
+
+function updateGrid() {
+  for(let i=1;i<=20;i++){
+    const d = document.getElementById('n'+i);
+    d.className = 'knum';
+    const entry = history.find(h=>h.nums.includes(i));
+    if(entry) d.classList.add('p'+(entry.player+1));
+    else if(i === current+1) d.classList.add('next');
+  }
+}
+
+function updateCards() {
+  [0,1].forEach(i=>{
+    const c = document.getElementById('c'+i);
+    c.classList.toggle('active', turn===i);
+    document.getElementById('t'+i).style.display = turn===i ? 'inline-block' : 'none';
+    document.getElementById('w'+i).textContent = 'ชนะ '+scores[i]+' ครั้ง';
+  });
+  document.getElementById('turnName').textContent = names[turn];
+}
+
+function updateBtns() {
+  const r = 20-current;
+  document.getElementById('b1').disabled = r<1;
+  document.getElementById('b2').disabled = r<2;
+  document.getElementById('b3').disabled = r<3;
+  document.getElementById('rem').textContent = r;
+}
+
+window.setGoal = function(g) {
+  goal = g;
+  document.getElementById('gLose').className = 'kgoal-btn'+(g==='lose'?' on':'');
+  document.getElementById('gWin').className = 'kgoal-btn'+(g==='win'?' on':'');
+};
+
+window.pick = function(count) {
+  if(current+count>20) return;
+  const nums=[];
+  for(let i=current+1;i<=current+count;i++) nums.push(i);
+  history.push({player:turn,nums});
+  current += count;
+  document.getElementById('lastMove').innerHTML = `<span style="color:#ffcc00">${names[turn]}</span> นับ: ${nums.join(', ')}`;
+  updateGrid(); updateBtns();
+  if(current===20){
+    endGame(turn); return;
+  }
+  turn = 1-turn;
+  updateCards();
+};
+
+async function endGame(lastPlayer) {
+  let winner = goal==='lose' ? 1-lastPlayer : lastPlayer;
+  let loser  = 1-winner;
+  scores[winner]++;
+  document.getElementById('rs0').textContent = scores[0];
+  document.getElementById('rs1').textContent = scores[1];
+
+  const num20Box = document.getElementById('n20');
+  if(num20Box) num20Box.className = 'knum done20p'+(lastPlayer+1);
+
+  const wName = names[winner], lName = names[loser];
+  document.getElementById('rCrown').textContent = winner===0?'🔴':'🔵';
+  document.getElementById('rTitle').textContent = wName+' ชนะ!';
+  const reason = goal==='lose' ? lName+' นับถึง 20' : wName+' นับถึง 20';
+  document.getElementById('rSub').textContent = 'เพราะ'+reason;
+
+  const now = new Date();
+  const record = {
+    winner: winner+1,
+    loser: loser+1,
+    winnerName: wName,
+    loserName: lName,
+    goal,
+    reason,
+    scores: [...scores],
+    moves: history.map(h=>({player:h.player+1,nums:h.nums})),
+    playedAt: now.toISOString(),
+    timestamp: now.getTime()
+  };
+
+  if(fbReady) {
+    try {
+      await addDoc(collection(db,'count20_games'), record);
+      document.getElementById('fbTxt').textContent = 'บันทึกแล้ว ✓';
+    } catch(e) {
+      document.getElementById('fbTxt').textContent = 'บันทึกไม่สำเร็จ';
+    }
+  }
+
+  document.getElementById('mainGame').style.display = 'none';
+  document.getElementById('resultScreen').style.display = 'block';
+  loadHistory();
+}
+
+async function loadHistory() {
+  const el = document.getElementById('histListFull');
+  if(!fbReady){ el.innerHTML='<div class="khist-empty">ไม่ได้เชื่อมต่อ Firebase</div>'; return; }
+  el.innerHTML = '<div class="khist-empty">กำลังโหลด...</div>';
+  try {
+    const q = query(collection(db,'count20_games'), orderBy('timestamp','desc'), limit(10));
+    const snap = await getDocs(q);
+    if(snap.empty){ el.innerHTML='<div class="khist-empty">ยังไม่มีประวัติ</div>'; return; }
+    el.innerHTML='';
+    snap.forEach(doc=>{
+      const d=doc.data();
+      const dt=new Date(d.timestamp);
+      const timeStr=dt.toLocaleDateString('th-TH',{day:'numeric',month:'short'})+' '+dt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+      const row=document.createElement('div');
+      row.className='khist-row';
+      row.innerHTML=`<div><div class="khist-who">${d.winnerName} ชนะ</div><div class="khist-time">${timeStr} · ${d.reason}</div></div><div class="khist-res w">WIN</div>`;
+      el.appendChild(row);
+    });
+  } catch(e) {
+    el.innerHTML='<div class="khist-empty">โหลดไม่สำเร็จ</div>';
+  }
+}
+
+window.showHistory = loadHistory;
+
+window.restart = function() {
+  current=0; turn=0; history=[];
+  buildGrid(); updateGrid(); updateBtns(); updateCards();
+  document.getElementById('lastMove').textContent='เริ่มเกมใหม่ — ผู้เล่น 1 ไปก่อน';
+  document.getElementById('mainGame').style.display='block';
+  document.getElementById('resultScreen').style.display='none';
+};
+
+buildGrid(); updateGrid(); updateBtns(); updateCards();
+</script>
