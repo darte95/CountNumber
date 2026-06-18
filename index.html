@@ -160,7 +160,7 @@ body{font-family:'Nunito','Segoe UI',sans-serif;}
 
 <script type="module">
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
-import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, doc, onSnapshot, setDoc, updateDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
 
 const firebaseConfig = {
   apiKey: "AIzaSyC7yMdPOHmAWFt4rorvObO7fOAILemgq6M",
@@ -174,18 +174,64 @@ const firebaseConfig = {
 };
 
 let app, db, fbReady = false;
+let globalRoomRef = null;
+let isSavingRecord = false;
+
+const names = ['🔴 แดง', '🔵 น้ำเงิน'];
+let current = 0, turn = 0, scores = [0,0], goal = 'lose', history = [];
+
 try {
   app = initializeApp(firebaseConfig);
   db = getFirestore(app);
   fbReady = true;
   document.getElementById('fbDot').className = 'kfb-dot';
-  document.getElementById('fbTxt').textContent = 'Firebase พร้อม';
+  document.getElementById('fbTxt').textContent = 'Firebase พร้อม (ออนไลน์เรียลไทม์)';
+  globalRoomRef = doc(db, 'rooms', 'global');
+  setupRealtime();
 } catch(e) {
   document.getElementById('fbTxt').textContent = 'ออฟไลน์';
 }
 
-const names = ['🔴 แดง', '🔵 น้ำเงิน'];
-let current = 0, turn = 0, scores = [0,0], goal = 'lose', history = [];
+function setupRealtime() {
+  onSnapshot(globalRoomRef, (docSnap) => {
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      current = data.current || 0;
+      turn = data.turn || 0;
+      goal = data.goal || 'lose';
+      scores = data.scores || [0,0];
+      history = data.history || [];
+      
+      syncUIWithState();
+      
+      if (data.gameStatus === 'ended') {
+        showResultScreenLocally(data.lastPlayer);
+      } else {
+        document.getElementById('mainGame').style.display = 'block';
+        document.getElementById('resultScreen').style.display = 'none';
+        isSavingRecord = false;
+      }
+    } else {
+      restart();
+    }
+  });
+}
+
+function syncUIWithState() {
+  updateGrid(); 
+  updateBtns(); 
+  updateCards();
+  
+  if (history.length > 0) {
+    const last = history[history.length - 1];
+    document.getElementById('lastMove').innerHTML = `<span style="color:#ffcc00">${names[last.player]}</span> นับ: ${last.nums.join(', ')}`;
+  } else {
+    document.getElementById('lastMove').textContent = 'เริ่มเกมใหม่ — ผู้เล่น 1 ไปก่อน';
+  }
+  
+  document.getElementById('gLose').className = 'kgoal-btn' + (goal === 'lose' ? ' on' : '');
+  document.getElementById('gWin').className = 'kgoal-btn' + (goal === 'win' ? ' on' : '');
+}
 
 function buildGrid() {
   const g = document.getElementById('numGrid');
@@ -225,31 +271,62 @@ function updateBtns() {
   document.getElementById('rem').textContent = r;
 }
 
-window.setGoal = function(g) {
-  goal = g;
-  document.getElementById('gLose').className = 'kgoal-btn'+(g==='lose'?' on':'');
-  document.getElementById('gWin').className = 'kgoal-btn'+(g==='win'?' on':'');
+window.setGoal = async function(g) {
+  if(fbReady && globalRoomRef) {
+    await updateDoc(globalRoomRef, { goal: g });
+  } else {
+    goal = g;
+    syncUIWithState();
+  }
 };
 
-window.pick = function(count) {
+window.pick = async function(count) {
   if(current+count>20) return;
   const nums=[];
   for(let i=current+1;i<=current+count;i++) nums.push(i);
-  history.push({player:turn,nums});
-  current += count;
-  document.getElementById('lastMove').innerHTML = `<span style="color:#ffcc00">${names[turn]}</span> นับ: ${nums.join(', ')}`;
-  updateGrid(); updateBtns();
-  if(current===20){
-    endGame(turn); return;
+  
+  const newHistory = [...history, {player:turn,nums}];
+  const newCurrent = current + count;
+  let newTurn = 1 - turn;
+  
+  let updates = {
+    current: newCurrent,
+    history: newHistory,
+    turn: newTurn
+  };
+
+  if(newCurrent === 20) {
+    updates.gameStatus = 'ended';
+    updates.lastPlayer = turn;
+    let winner = goal === 'lose' ? 1 - turn : turn;
+    let newScores = [...scores];
+    newScores[winner]++;
+    updates.scores = newScores;
   }
-  turn = 1-turn;
-  updateCards();
+
+  if(fbReady && globalRoomRef) {
+    await updateDoc(globalRoomRef, updates);
+    if(newCurrent === 20 && !isSavingRecord) {
+      await saveGameRecord(turn, newHistory, updates.scores);
+    }
+  } else {
+    history = newHistory;
+    current = newCurrent;
+    turn = newTurn;
+    if(newCurrent === 20) {
+      scores = updates.scores;
+      showResultScreenLocally(turn);
+      saveGameRecord(turn, history, scores);
+    } else {
+      syncUIWithState();
+    }
+  }
 };
 
-async function endGame(lastPlayer) {
+function showResultScreenLocally(lastPlayer) {
   let winner = goal==='lose' ? 1-lastPlayer : lastPlayer;
   let loser  = 1-winner;
-  scores[winner]++;
+  
   document.getElementById('rs0').textContent = scores[0];
   document.getElementById('rs1').textContent = scores[1];
 
@@ -262,6 +339,20 @@ async function endGame(lastPlayer) {
   const reason = goal==='lose' ? lName+' นับถึง 20' : wName+' นับถึง 20';
   document.getElementById('rSub').textContent = 'เพราะ'+reason;
 
+  document.getElementById('mainGame').style.display = 'none';
+  document.getElementById('resultScreen').style.display = 'block';
+  loadHistory();
+}
+
+async function saveGameRecord(lastPlayer, hist, updatedScores) {
+  if(!fbReady || isSavingRecord) return;
+  isSavingRecord = true;
+  
+  let winner = goal==='lose' ? 1-lastPlayer : lastPlayer;
+  let loser  = 1-winner;
+  const wName = names[winner], lName = names[loser];
+  const reason = goal==='lose' ? lName+' นับถึง 20' : wName+' นับถึง 20';
+  
   const now = new Date();
   const record = {
     winner: winner+1,
@@ -270,24 +361,18 @@ async function endGame(lastPlayer) {
     loserName: lName,
     goal,
     reason,
-    scores: [...scores],
-    moves: history.map(h=>({player:h.player+1,nums:h.nums})),
+    scores: [...updatedScores],
+    moves: hist.map(h=>({player:h.player+1,nums:h.nums})),
     playedAt: now.toISOString(),
     timestamp: now.getTime()
   };
 
-  if(fbReady) {
-    try {
-      await addDoc(collection(db,'count20_games'), record);
-      document.getElementById('fbTxt').textContent = 'บันทึกแล้ว ✓';
-    } catch(e) {
-      document.getElementById('fbTxt').textContent = 'บันทึกไม่สำเร็จ';
-    }
+  try {
+    await addDoc(collection(db,'count20_games'), record);
+    document.getElementById('fbTxt').textContent = 'บันทึกประวัติแล้ว ✓';
+  } catch(e) {
+    document.getElementById('fbTxt').textContent = 'บันทึกไม่สำเร็จ';
   }
-
-  document.getElementById('mainGame').style.display = 'none';
-  document.getElementById('resultScreen').style.display = 'block';
-  loadHistory();
 }
 
 async function loadHistory() {
@@ -315,13 +400,26 @@ async function loadHistory() {
 
 window.showHistory = loadHistory;
 
-window.restart = function() {
-  current=0; turn=0; history=[];
-  buildGrid(); updateGrid(); updateBtns(); updateCards();
-  document.getElementById('lastMove').textContent='เริ่มเกมใหม่ — ผู้เล่น 1 ไปก่อน';
-  document.getElementById('mainGame').style.display='block';
-  document.getElementById('resultScreen').style.display='none';
+window.restart = async function() {
+  const initialState = {
+    current: 0,
+    turn: 0,
+    history: [],
+    gameStatus: 'playing',
+    goal: goal,
+    scores: scores
+  };
+  
+  if(fbReady && globalRoomRef) {
+    await setDoc(globalRoomRef, initialState);
+  } else {
+    current=0; turn=0; history=[];
+    syncUIWithState();
+    document.getElementById('mainGame').style.display='block';
+    document.getElementById('resultScreen').style.display='none';
+  }
 };
 
-buildGrid(); updateGrid(); updateBtns(); updateCards();
+buildGrid();
+syncUIWithState();
 </script>
