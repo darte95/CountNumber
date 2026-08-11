@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>COUNT20 · ตัวแปร</title>
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0;}
+    body{font-family:'Nunito','Segoe UI',sans-serif;background:#1a0a2e;display:flex;justify-content:center;align-items:center;min-height:100vh;padding:12px;}
+    .kw{background:#46178f;max-width:580px;width:100%;min-height:600px;padding:16px;border-radius:28px;box-shadow:0 20px 40px rgba(0,0,0,0.6);}
+    .ktop{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+    .klogo{background:#fff;color:#46178f;font-weight:900;font-size:15px;padding:6px 14px;border-radius:40px;letter-spacing:1px;}
+    .kfb{font-size:11px;color:rgba(255,255,255,0.6);display:flex;align-items:center;gap:5px;}
+    .kfb-dot{width:7px;height:7px;border-radius:50%;background:#39d353;}
+    .kfb-dot.offline{background:#f55;}
+
+    /* players */
+    .kplayers{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+    .kpc{border-radius:16px;padding:12px 14px;cursor:default;transition:all .2s;background:rgba(255,255,255,0.05);border:1px solid transparent;}
+    .kpc.p1{background:#e21b3c;}
+    .kpc.p2{background:#1368ce;}
+    .kpc.active{outline:4px solid #fff;transform:scale(1.02);}
+    .kpc-tag{font-size:10px;font-weight:700;color:rgba(255,255,255,0.75);text-transform:uppercase;letter-spacing:.08em;}
+    .kpc-name{font-size:16px;font-weight:800;color:#fff;margin:3px 0 2px;}
+    .kpc-wins{font-size:11px;color:rgba(255,255,255,0.7);}
+    .kpc-turn{display:inline-block;background:rgba(255,255,255,0.25);color:#fff;font-size:10px;font-weight:700;padding:2px 10px;border-radius:20px;margin-top:4px;}
+
+    /* grid */
+    .kgrid-wrap{background:rgba(255,255,255,0.08);border-radius:16px;padding:12px;margin-bottom:14px;}
+    .kgrid{display:grid;grid-template-columns:repeat(10,1fr);gap:5px;}
+    .knum{aspect-ratio:1;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:13px;font-weight:800;background:rgba(255,255,255,0.1);color:rgba(255,255,255,0.5);transition:all .2s;}
+    .knum.p1{background:#e21b3c;color:#fff;}
+    .knum.p2{background:#1368ce;color:#fff;}
+    .knum.next{background:#ffcc00;color:#46178f;animation:pulse .8s infinite alternate;}
+    @keyframes pulse{from{transform:scale(1);}to{transform:scale(1.12);}}
+    .knum.done20p1{background:#e21b3c;color:#fff;outline:3px solid #ffcc00;}
+    .knum.done20p2{background:#1368ce;color:#fff;outline:3px solid #ffcc00;}
+
+    .kinfo{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;}
+    .klast{font-size:12px;color:rgba(255,255,255,0.7);}
+    .klast span{color:#ffcc00;font-weight:700;}
+    .kremain{background:#ffcc00;color:#46178f;font-size:12px;font-weight:800;padding:4px 12px;border-radius:30px;}
+
+    /* action */
+    .kaction{background:rgba(255,255,255,0.08);border-radius:16px;padding:14px;margin-bottom:10px;}
+    .kturn-txt{color:rgba(255,255,255,0.85);font-size:12px;font-weight:600;margin-bottom:10px;text-align:center;}
+    .kturn-name{color:#ffcc00;font-size:16px;font-weight:800;}
+    .kbtns{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+    .kbtn{padding:14px 0;border-radius:12px;border:none;font-size:20px;font-weight:900;cursor:pointer;transition:all .15s;color:#fff;}
+    .kbtn.b1{background:#e21b3c;}
+    .kbtn.b2{background:#1368ce;}
+    .kbtn.b3{background:#26890c;}
+    .kbtn:hover{filter:brightness(1.15);transform:scale(1.03);}
+    .kbtn:active{transform:scale(0.95);}
+    .kbtn:disabled{opacity:.3;cursor:not-allowed;transform:none;filter:none;}
+
+    .kgoal-wrap{display:flex;align-items:center;gap:8px;justify-content:center;margin-bottom:12px;flex-wrap:wrap;}
+    .kgoal-lbl{font-size:12px;color:rgba(255,255,255,0.7);}
+    .kgoal-btn{padding:5px 16px;border-radius:30px;border:2px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.05);color:rgba(255,255,255,0.7);font-size:12px;font-weight:700;cursor:pointer;transition:all .15s;}
+    .kgoal-btn.on{background:#ffcc00;color:#46178f;border-color:#ffcc00;}
+
+    /* result */
+    .kresult{background:#46178f;border-radius:24px;padding:32px 20px;text-align:center;}
+    .kres-crown{font-size:52px;margin-bottom:8px;display:block;}
+    .kres-title{font-size:24px;font-weight:900;color:#ffcc00;margin-bottom:6px;}
+    .kres-sub{font-size:14px;color:rgba(255,255,255,0.8);margin-bottom:20px;}
+    .kres-scores{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px;}
+    .kres-score{border-radius:14px;padding:12px;color:#fff;}
+    .kres-score.p1{background:#e21b3c;}
+    .kres-score.p2{background:#1368ce;}
+    .kres-score-name{font-size:12px;font-weight:700;opacity:.8;}
+    .kres-score-n{font-size:26px;font-weight:900;}
+    .kres-score-lbl{font-size:11px;opacity:.7;}
+    .kres-btn{background:#ffcc00;color:#46178f;border:none;border-radius:40px;padding:12px 28px;font-size:15px;font-weight:900;cursor:pointer;transition:all .15s;margin:0 5px;}
+    .kres-btn:hover{filter:brightness(1.1);}
+    .kres-btn.sec{background:rgba(255,255,255,0.15);color:#fff;font-weight:700;}
+
+    .khist{background:rgba(255,255,255,0.06);border-radius:16px;padding:12px;margin-top:12px;}
+    .khist-title{font-size:12px;font-weight:800;color:rgba(255,255,255,0.6);text-transform:uppercase;letter-spacing:.08em;margin-bottom:8px;display:flex;align-items:center;gap:6px;justify-content:space-between;}
+    .khist-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:0.5px solid rgba(255,255,255,0.08);}
+    .khist-row:last-child{border-bottom:none;}
+    .khist-time{font-size:11px;color:rgba(255,255,255,0.5);}
+    .khist-who{font-size:12px;font-weight:700;color:#fff;}
+    .khist-res{font-size:11px;font-weight:700;padding:2px 10px;border-radius:30px;}
+    .khist-res.w{background:#26890c;color:#fff;}
+    .khist-res.l{background:#e21b3c;color:#fff;}
+    .khist-empty{font-size:12px;color:rgba(255,255,255,0.4);text-align:center;padding:8px 0;}
+
+    /* modal popup */
+    .modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.7);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;z-index:999;padding:16px;}
+    .modal-card{background:#46178f;max-width:420px;width:100%;border-radius:32px;padding:28px 24px;color:#fff;box-shadow:0 30px 60px rgba(0,0,0,0.8);}
+    .modal-card h2{font-size:22px;font-weight:900;color:#ffcc00;margin-bottom:6px;text-align:center;}
+    .modal-card p{font-size:13px;color:rgba(255,255,255,0.7);text-align:center;margin-bottom:20px;}
+    .modal-row{display:flex;gap:12px;justify-content:center;margin-top:12px;}
+    .modal-btn{padding:14px 24px;border-radius:40px;border:none;font-weight:900;font-size:16px;cursor:pointer;transition:all .15s;flex:1;}
+    .modal-btn.rand{background:#ffcc00;color:#46178f;}
+    .modal-btn.custom{background:rgba(255,255,255,0.15);color:#fff;border:2px solid rgba(255,255,255,0.3);}
+    .modal-btn:hover{filter:brightness(1.1);transform:scale(1.02);}
+    .modal-close{background:transparent;border:none;color:rgba(255,255,255,0.4);font-size:20px;cursor:pointer;float:right;}
+    .custom-options{margin-top:16px;display:flex;flex-direction:column;gap:12px;}
+    .custom-options label{font-size:13px;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+    .custom-options input[type="number"]{width:70px;padding:8px;border-radius:20px;border:none;background:rgba(255,255,255,0.15);color:#fff;font-weight:700;text-align:center;font-size:15px;}
+    .custom-options input[type="number"]:focus{outline:2px solid #ffcc00;}
+    .custom-options .goal-toggle{display:flex;gap:8px;justify-content:center;}
+    .custom-options .goal-toggle button{padding:4px 16px;border-radius:30px;border:2px solid rgba(255,255,255,0.2);background:transparent;color:rgba(255,255,255,0.6);font-weight:700;cursor:pointer;transition:all .15s;}
+    .custom-options .goal-toggle button.active{background:#ffcc00;color:#46178f;border-color:#ffcc00;}
+    .modal-start{width:100%;margin-top:18px;padding:14px;border-radius:40px;border:none;background:#ffcc00;color:#46178f;font-weight:900;font-size:18px;cursor:pointer;transition:all .15s;}
+    .modal-start:hover{filter:brightness(1.1);}
+    .hidden{display:none !important;}
+  </style>
+</head>
+<body>
+
+<div class="kw" id="app">
+  <div class="ktop">
+    <div class="klogo">🎲 COUNT20</div>
+    <div id="fbStatus" class="kfb"><span class="kfb-dot offline" id="fbDot"></span><span id="fbTxt">กำลังเชื่อมต่อ...</span></div>
+  </div>
+
+  <!-- main game -->
+  <div id="mainGame">
+    <div class="kgoal-wrap">
+      <span class="kgoal-lbl">🎯 เป้าหมาย:</span>
+      <button class="kgoal-btn on" id="gLose" onclick="setGoal('lose')">ผู้แพ้</button>
+      <button class="kgoal-btn" id="gWin" onclick="setGoal('win')">ผู้ชนะ</button>
+    </div>
+
+    <div class="kplayers">
+      <div class="kpc p1 active" id="c0">
+        <div class="kpc-tag">ผู้เล่น 1</div>
+        <div class="kpc-name">🔴 แดง</div>
+        <div class="kpc-wins" id="w0">ชนะ 0 ครั้ง</div>
+        <span class="kpc-turn" id="t0">เทิร์นนี้</span>
+      </div>
+      <div class="kpc p2" id="c1">
+        <div class="kpc-tag">ผู้เล่น 2</div>
+        <div class="kpc-name">🔵 น้ำเงิน</div>
+        <div class="kpc-wins" id="w1">ชนะ 0 ครั้ง</div>
+        <span class="kpc-turn" id="t1" style="display:none">เทิร์นนี้</span>
+      </div>
+    </div>
+
+    <div class="kgrid-wrap">
+      <div class="kgrid" id="numGrid"></div>
+    </div>
+
+    <div class="kinfo">
+      <div class="klast" id="lastMove">เริ่มเกมใหม่ — ผู้เล่น 1 ไปก่อน</div>
+      <div class="kremain" id="remainDisplay">เหลือ: <span id="rem">20</span></div>
+    </div>
+
+    <div class="kaction">
+      <div class="kturn-txt">เทิร์นของ: <span class="kturn-name" id="turnName">🔴 แดง</span></div>
+      <div class="kbtns" id="buttonContainer">
+        <button class="kbtn b1" id="b1" onclick="pick(1)">+1</button>
+        <button class="kbtn b2" id="b2" onclick="pick(2)">+2</button>
+        <button class="kbtn b3" id="b3" onclick="pick(3)">+3</button>
+      </div>
+    </div>
+
+    <div class="khist">
+      <div class="khist-title"><span>📜 ประวัติเกม</span></div>
+      <div id="histList"><div class="khist-empty">ยังไม่มีประวัติ</div></div>
+    </div>
+  </div>
+
+  <!-- result screen -->
+  <div id="resultScreen" style="display:none;">
+    <div class="kresult">
+      <span class="kres-crown" id="rCrown">🏆</span>
+      <div class="kres-title" id="rTitle">ผู้เล่น 1 ชนะ!</div>
+      <div class="kres-sub" id="rSub">เพราะผู้เล่น 2 นับถึง 20</div>
+      <div class="kres-scores">
+        <div class="kres-score p1">
+          <div class="kres-score-name">🔴 แดง</div>
+          <div class="kres-score-n" id="rs0">0</div>
+          <div class="kres-score-lbl">ครั้งที่ชนะ</div>
+        </div>
+        <div class="kres-score p2">
+          <div class="kres-score-name">🔵 น้ำเงิน</div>
+          <div class="kres-score-n" id="rs1">0</div>
+          <div class="kres-score-lbl">ครั้งที่ชนะ</div>
+        </div>
+      </div>
+      <button class="kres-btn" id="restartBtn">🔄 เล่นอีกรอบ</button>
+      <button class="kres-btn sec" onclick="showHistory()">📋 ประวัติ</button>
+    </div>
+    <div class="khist" style="margin-top:12px;">
+      <div class="khist-title">
+        <span>📦 ประวัติทั้งหมด (Firestore)</span>
+        <button onclick="clearHistory()" style="background:#e21b3c;color:#fff;border:none;border-radius:30px;padding:4px 14px;font-size:11px;cursor:pointer;font-weight:700;">🗑️ ล้าง</button>
+      </div>
+      <div id="histListFull"><div class="khist-empty">กำลังโหลด...</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- Modal popup -->
+<div id="restartModal" class="modal hidden">
+  <div class="modal-card">
+    <button class="modal-close" onclick="closeModal()">✕</button>
+    <h2>🎲 ตั้งค่าเกมใหม่</h2>
+    <p>เลือกแบบสุ่ม หรือ กำหนดเอง</p>
+    <div class="modal-row">
+      <button class="modal-btn rand" id="randomBtn">🎲 สุ่มเต็มรูปแบบ</button>
+      <button class="modal-btn custom" id="customBtn">⚙️ กำหนดเอง</button>
+    </div>
+    <div id="customOptions" class="custom-options hidden">
+      <label>🎯 เป้าหมาย <span class="goal-toggle">
+        <button id="customGoalLose" class="active" onclick="setCustomGoal('lose')">ผู้แพ้</button>
+        <button id="customGoalWin" onclick="setCustomGoal('win')">ผู้ชนะ</button>
+      </span></label>
+      <label>🔢 จำนวนเป้าหมาย <input type="number" id="targetNum" value="20" min="20" max="50"></label>
+      <label>➕ นับครั้งละ <input type="number" id="stepNum" value="3" min="3" max="10"></label>
+      <button class="modal-start" id="startCustomBtn">🚀 เริ่มเกม</button>
+    </div>
+  </div>
+</div>
+
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js';
+import { getFirestore, collection, addDoc, getDocs, query, orderBy, limit, doc, onSnapshot, setDoc, updateDoc, deleteDoc } from 'https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js';
+
+// ----- FIREBASE -----
+const firebaseConfig = {
+  apiKey: "AIzaSyC7yMdPOHmAWFt4rorvObO7fOAILemgq6M",
+  authDomain: "iot1-d8749.firebaseapp.com",
+  databaseURL: "https://iot1-d8749-default-rtdb.firebaseio.com",
+  projectId: "iot1-d8749",
+  storageBucket: "iot1-d8749.firebasestorage.app",
+  messagingSenderId: "813207054009",
+  appId: "1:813207054009:web:63c10ed387227af4e85d68",
+  measurementId: "G-8ECH4W0LRN"
+};
+
+let app, db, fbReady = false;
+let globalRoomRef = null;
+let isSavingRecord = false;
+
+const names = ['🔴 แดง', '🔵 น้ำเงิน'];
+let current = 0, turn = 0, scores = [0,0], goal = 'lose', history = [];
+let TARGET = 20;        // เป้าหมายเริ่มต้น
+let MAX_STEP = 3;       // จำนวนสูงสุดที่กดได้ต่อเทิร์น
+
+try {
+  app = initializeApp(firebaseConfig);
+  db = getFirestore(app);
+  fbReady = true;
+  document.getElementById('fbDot').className = 'kfb-dot';
+  document.getElementById('fbTxt').textContent = 'Firebase พร้อม';
+  globalRoomRef = doc(db, 'rooms', 'global');
+  setupRealtime();
+} catch(e) {
+  document.getElementById('fbTxt').textContent = 'ออฟไลน์';
+}
+
+function setupRealtime() {
+  onSnapshot(globalRoomRef, (docSnap) => {
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      current = data.current || 0;
+      turn = data.turn || 0;
+      goal = data.goal || 'lose';
+      scores = data.scores || [0,0];
+      history = data.history || [];
+      TARGET = data.target || 20;
+      MAX_STEP = data.maxStep || 3;
+      syncUIWithState();
+      if (data.gameStatus === 'ended') {
+        showResultScreenLocally(data.lastPlayer);
+      } else {
+        document.getElementById('mainGame').style.display = 'block';
+        document.getElementById('resultScreen').style.display = 'none';
+        isSavingRecord = false;
+      }
+    } else {
+      restartGame();
+    }
+  });
+}
+
+// ----- UI SYNC -----
+function syncUIWithState() {
+  updateGrid();
+  updateBtns();
+  updateCards();
+  document.getElementById('rem').textContent = TARGET - current;
+  if (history.length > 0) {
+    const last = history[history.length-1];
+    document.getElementById('lastMove').innerHTML = `<span style="color:#ffcc00">${names[last.player]}</span> นับ: ${last.nums.join(', ')}`;
+  } else {
+    document.getElementById('lastMove').textContent = 'เริ่มเกมใหม่ — ผู้เล่น 1 ไปก่อน';
+  }
+  document.getElementById('gLose').className = 'kgoal-btn' + (goal === 'lose' ? ' on' : '');
+  document.getElementById('gWin').className = 'kgoal-btn' + (goal === 'win' ? ' on' : '');
+}
+
+function buildGrid() {
+  const g = document.getElementById('numGrid');
+  g.innerHTML = '';
+  for(let i=1;i<=TARGET;i++){
+    const d = document.createElement('div');
+    d.className = 'knum'; d.id = 'n'+i; d.textContent = i;
+    g.appendChild(d);
+  }
+}
+
+function updateGrid() {
+  // ensure grid size matches TARGET
+  const g = document.getElementById('numGrid');
+  while(g.children.length < TARGET) {
+    const i = g.children.length+1;
+    const d = document.createElement('div');
+    d.className = 'knum'; d.id = 'n'+i; d.textContent = i;
+    g.appendChild(d);
+  }
+  while(g.children.length > TARGET) g.removeChild(g.lastChild);
+  
+  for(let i=1;i<=TARGET;i++){
+    const d = document.getElementById('n'+i);
+    if(!d) continue;
+    d.className = 'knum';
+    const entry = history.find(h=>h.nums.includes(i));
+    if(entry) d.classList.add('p'+(entry.player+1));
+    else if(i === current+1) d.classList.add('next');
+    if(i === TARGET && history.some(h=>h.nums.includes(TARGET))) {
+      const lastPlayer = history.find(h=>h.nums.includes(TARGET))?.player;
+      if(lastPlayer !== undefined) d.classList.add('done20p'+(lastPlayer+1));
+    }
+  }
+}
+
+function updateCards() {
+  [0,1].forEach(i=>{
+    const c = document.getElementById('c'+i);
+    c.classList.toggle('active', turn===i);
+    document.getElementById('t'+i).style.display = turn===i ? 'inline-block' : 'none';
+    document.getElementById('w'+i).textContent = 'ชนะ '+scores[i]+' ครั้ง';
+  });
+  document.getElementById('turnName').textContent = names[turn];
+}
+
+function updateBtns() {
+  const r = TARGET - current;
+  // สร้างปุ่มตาม MAX_STEP
+  const container = document.getElementById('buttonContainer');
+  container.innerHTML = '';
+  for(let i=1;i<=MAX_STEP;i++){
+    const btn = document.createElement('button');
+    btn.className = 'kbtn b'+(i%3===0?'3':i%2===0?'2':'1');
+    btn.textContent = '+'+i;
+    btn.disabled = r < i;
+    btn.onclick = (()=>{ pick(i); });
+    container.appendChild(btn);
+  }
+  document.getElementById('rem').textContent = r;
+}
+
+// ----- GAME ACTIONS -----
+window.setGoal = async function(g) {
+  if(fbReady && globalRoomRef) {
+    await updateDoc(globalRoomRef, { goal: g });
+  } else {
+    goal = g;
+    syncUIWithState();
+  }
+};
+
+window.pick = async function(count) {
+  if(current+count > TARGET) return;
+  const nums=[];
+  for(let i=current+1;i<=current+count;i++) nums.push(i);
+  
+  const newHistory = [...history, {player:turn,nums}];
+  const newCurrent = current + count;
+  let newTurn = 1 - turn;
+  
+  let updates = {
+    current: newCurrent,
+    history: newHistory,
+    turn: newTurn,
+    target: TARGET,
+    maxStep: MAX_STEP
+  };
+
+  if(newCurrent === TARGET) {
+    updates.gameStatus = 'ended';
+    updates.lastPlayer = turn;
+    let winner = goal === 'lose' ? 1 - turn : turn;
+    let newScores = [...scores];
+    newScores[winner]++;
+    updates.scores = newScores;
+  }
+
+  if(fbReady && globalRoomRef) {
+    await updateDoc(globalRoomRef, updates);
+    if(newCurrent === TARGET && !isSavingRecord) {
+      await saveGameRecord(turn, newHistory, updates.scores);
+    }
+  } else {
+    history = newHistory;
+    current = newCurrent;
+    turn = newTurn;
+    if(newCurrent === TARGET) {
+      scores = updates.scores;
+      showResultScreenLocally(turn);
+      saveGameRecord(turn, history, scores);
+    } else {
+      syncUIWithState();
+    }
+  }
+};
+
+// ----- RESULT -----
+function showResultScreenLocally(lastPlayer) {
+  let winner = goal==='lose' ? 1-lastPlayer : lastPlayer;
+  let loser  = 1-winner;
+  
+  document.getElementById('rs0').textContent = scores[0];
+  document.getElementById('rs1').textContent = scores[1];
+
+  const wName = names[winner], lName = names[loser];
+  document.getElementById('rCrown').textContent = winner===0?'🔴':'🔵';
+  document.getElementById('rTitle').textContent = wName+' ชนะ!';
+  const reason = goal==='lose' ? lName+' นับถึง '+TARGET : wName+' นับถึง '+TARGET;
+  document.getElementById('rSub').textContent = 'เพราะ '+reason;
+
+  document.getElementById('mainGame').style.display = 'none';
+  document.getElementById('resultScreen').style.display = 'block';
+  loadHistory();
+}
+
+// ----- RECORD -----
+async function saveGameRecord(lastPlayer, hist, updatedScores) {
+  if(!fbReady || isSavingRecord) return;
+  isSavingRecord = true;
+  let winner = goal==='lose' ? 1-lastPlayer : lastPlayer;
+  let loser  = 1-winner;
+  const wName = names[winner], lName = names[loser];
+  const reason = goal==='lose' ? lName+' นับถึง '+TARGET : wName+' นับถึง '+TARGET;
+  const now = new Date();
+  const record = {
+    winner: winner+1, loser: loser+1, winnerName: wName, loserName: lName,
+    goal, reason, scores: [...updatedScores],
+    moves: hist.map(h=>({player:h.player+1,nums:h.nums})),
+    playedAt: now.toISOString(), timestamp: now.getTime(),
+    target: TARGET, maxStep: MAX_STEP
+  };
+  try {
+    await addDoc(collection(db,'count20_games'), record);
+    document.getElementById('fbTxt').textContent = 'บันทึกแล้ว ✓';
+  } catch(e) {
+    document.getElementById('fbTxt').textContent = 'บันทึกไม่สำเร็จ';
+  }
+  isSavingRecord = false;
+}
+
+async function loadHistory() {
+  const el = document.getElementById('histListFull');
+  if(!fbReady){ el.innerHTML='<div class="khist-empty">ไม่ได้เชื่อมต่อ Firebase</div>'; return; }
+  el.innerHTML = '<div class="khist-empty">กำลังโหลด...</div>';
+  try {
+    const q = query(collection(db,'count20_games'), orderBy('timestamp','desc'), limit(10));
+    const snap = await getDocs(q);
+    if(snap.empty){ el.innerHTML='<div class="khist-empty">ยังไม่มีประวัติ</div>'; return; }
+    el.innerHTML='';
+    snap.forEach(doc=>{
+      const d=doc.data();
+      const dt=new Date(d.timestamp);
+      const timeStr=dt.toLocaleDateString('th-TH',{day:'numeric',month:'short'})+' '+dt.toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit'});
+      const row=document.createElement('div');
+      row.className='khist-row';
+      row.innerHTML=`<div><div class="khist-who">${d.winnerName} ชนะ</div><div class="khist-time">${timeStr} · ${d.reason}</div></div><div class="khist-res w">WIN</div>`;
+      el.appendChild(row);
+    });
+  } catch(e) {
+    el.innerHTML='<div class="khist-empty">โหลดไม่สำเร็จ</div>';
+  }
+}
+window.showHistory = loadHistory;
+
+window.clearHistory = async function() {
+  if(!fbReady) return;
+  if(!confirm("ล้างประวัติทั้งหมด?")) return;
+  const el = document.getElementById('histListFull');
+  el.innerHTML = '<div class="khist-empty">กำลังลบ...</div>';
+  try {
+    const q = query(collection(db,'count20_games'));
+    const snap = await getDocs(q);
+    const deletePromises = [];
+    snap.forEach(d => deletePromises.push(deleteDoc(doc(db, 'count20_games', d.id))));
+    await Promise.all(deletePromises);
+    loadHistory();
+  } catch(e) {
+    el.innerHTML = '<div class="khist-empty">ลบไม่สำเร็จ</div>';
+  }
+};
+
+// ----- RESTART WITH MODAL -----
+document.getElementById('restartBtn').addEventListener('click', ()=>{
+  document.getElementById('restartModal').classList.remove('hidden');
+});
+
+window.closeModal = function() {
+  document.getElementById('restartModal').classList.add('hidden');
+};
+
+// random mode
+document.getElementById('randomBtn').addEventListener('click', ()=>{
+  // สุ่ม TARGET 1-50, MAX_STEP 1-10, goal สุ่ม
+  const newTarget = Math.floor(Math.random() * 50) + 1;
+  const newMaxStep = Math.floor(Math.random() * 10) + 1;
+  const newGoal = Math.random() < 0.5 ? 'lose' : 'win';
+  startGameWith(newTarget, newMaxStep, newGoal);
+  closeModal();
+});
+
+// custom mode toggle
+document.getElementById('customBtn').addEventListener('click', ()=>{
+  document.getElementById('customOptions').classList.toggle('hidden');
+  document.getElementById('customBtn').classList.toggle('active');
+});
+
+let customGoal = 'lose';
+window.setCustomGoal = function(g) {
+  customGoal = g;
+  document.getElementById('customGoalLose').className = g==='lose' ? 'active' : '';
+  document.getElementById('customGoalWin').className = g==='win' ? 'active' : '';
+};
+
+document.getElementById('startCustomBtn').addEventListener('click', ()=>{
+  const target = parseInt(document.getElementById('targetNum').value) || 20;
+  const step = parseInt(document.getElementById('stepNum').value) || 3;
+  if(target<1 || step<1) return;
+  startGameWith(target, step, customGoal);
+  closeModal();
+});
+
+function startGameWith(target, maxStep, goalMode) {
+  TARGET = target;
+  MAX_STEP = maxStep;
+  goal = goalMode;
+  current = 0; turn = 0; history = []; 
+  // เก็บ scores ไว้
+  const initialState = {
+    current:0, turn:0, history:[], gameStatus:'playing',
+    goal: goalMode, scores: scores, target: TARGET, maxStep: MAX_STEP
+  };
+  if(fbReady && globalRoomRef) {
+    setDoc(globalRoomRef, initialState);
+  } else {
+    syncUIWithState();
+    document.getElementById('mainGame').style.display='block';
+    document.getElementById('resultScreen').style.display='none';
+    buildGrid();
+    updateGrid();
+    updateBtns();
+  }
+}
+
+window.restart = function() {
+  document.getElementById('restartModal').classList.remove('hidden');
+};
+
+// close modal on outside click
+document.getElementById('restartModal').addEventListener('click', (e)=>{
+  if(e.target === document.getElementById('restartModal')) closeModal();
+});
+
+// --- init ---
+buildGrid();
+syncUIWithState();
+
+// override initial restart (called from old restart)
+window.restart = function() { document.getElementById('restartModal').classList.remove('hidden'); };
+
+// แก้ไขให้ปุ่ม "เล่นอีกรอบ" เรียก modal
+document.querySelector('.kres-btn')?.addEventListener('click', ()=>{
+  document.getElementById('restartModal').classList.remove('hidden');
+});
+
+// initial load history
+setTimeout(loadHistory, 500);
+
+</script>
+</body>
+</html>
