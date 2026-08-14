@@ -546,7 +546,7 @@ window.closeModal = function() {
 document.getElementById('randomBtn').addEventListener('click', ()=>{
   // สุ่ม TARGET 1-50, MAX_STEP 1-10, goal สุ่ม
   const newTarget = Math.floor(Math.random() * 50) + 20;
-  const newMaxStep = Math.floor(Math.random() * 10) + 3;
+  const newMaxStep = Math.floor(Math.random() * 7) + 3;
   const newGoal = Math.random() < 0.5 ? 'lose' : 'win';
   startGameWith(newTarget, newMaxStep, newGoal);
   closeModal();
