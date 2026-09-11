@@ -12,8 +12,10 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Three.js Library -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <!-- PeerJS for Realtime P2P Online Multiplayer -->
-    <script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+
+    <!-- Firebase SDK (v9 compat) -->
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
 
     <style>
         * {
@@ -33,6 +35,7 @@
             color: #ffffff;
         }
 
+        /* 3D Canvas Container */
         #canvas-container {
             position: absolute;
             top: 0;
@@ -53,8 +56,9 @@
             z-index: 1;
         }
 
+        /* Tactical UI Panels */
         .ui-panel {
-            background: rgba(15, 23, 42, 0.88);
+            background: rgba(15, 23, 42, 0.85);
             backdrop-filter: blur(12px);
             border: 2px solid rgba(148, 163, 184, 0.5);
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(255, 255, 255, 0.08);
@@ -141,7 +145,7 @@
         .disabled-panel {
             opacity: 0.35;
             pointer-events: none;
-            filter: grayscale(0.8);
+            filter: grayscale(0.7);
         }
 
         .danger-stripes {
@@ -161,52 +165,29 @@
     <div id="canvas-container"></div>
     <div class="vignette"></div>
 
-    <!-- ONLINE LOBBY MODAL (START OVERLAY) -->
-    <div id="lobbyModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50">
-        <div class="bg-slate-900 border-2 border-yellow-500 p-6 sm:p-8 rounded-2xl max-w-lg w-full text-center shadow-[0_0_50px_rgba(202,138,4,0.5)] relative overflow-hidden">
-            <div class="absolute top-0 left-0 w-full h-2 danger-stripes"></div>
-            
-            <div class="text-6xl mb-3">🐱⚔️😼</div>
-            <h2 class="text-2xl sm:text-3xl font-black text-yellow-400 mb-1 uppercase tracking-wide glow-text-yellow">สงครามแมวรถถัง 3D Online</h2>
-            <p class="text-gray-300 text-xs sm:text-sm mb-6">เล่นพร้อมกัน 2 อุปกรณ์ ผ่าน Vercel / GitHub</p>
+    <!-- Room Selection Online Modal -->
+    <div id="roomModal" class="fixed inset-0 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div class="bg-slate-900 border-2 border-cyan-500 p-6 sm:p-8 rounded-2xl max-w-md w-full text-center shadow-[0_0_50px_rgba(6,182,212,0.4)] relative overflow-hidden">
+            <div class="text-6xl mb-3">🪖⚔️😼</div>
+            <h2 class="text-2xl sm:text-3xl font-black text-cyan-400 mb-1 uppercase tracking-wide">ดวลออนไลน์ 2 เครื่อง</h2>
+            <p class="text-xs sm:text-sm text-gray-300 mb-6">สร้างห้องหรือใส่รหัสเพื่อเริ่มรบข้ามอุปกรณ์</p>
 
-            <div id="lobbyInitial" class="space-y-4">
-                <button onclick="createRoom()" class="w-full bg-gradient-to-r from-lime-600 to-lime-500 hover:from-lime-500 hover:to-lime-400 text-black font-black text-lg py-3 rounded-xl shadow-lg border border-lime-300 active:scale-95 transition-transform flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-crown"></i> 1. สร้างห้องใหม่ (เล่นเป็น P1 แมวเขียว)
+            <div class="mb-5 text-left">
+                <label class="block text-xs font-bold text-cyan-300 mb-1.5">รหัสห้อง (Room ID):</label>
+                <input type="text" id="roomIdInput" value="cat99" class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-center text-xl font-black text-yellow-300 focus:outline-none focus:border-cyan-400 transition-colors uppercase tracking-wider">
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 mb-4">
+                <button onclick="createRoom()" class="bg-gradient-to-r from-lime-600 to-lime-500 hover:from-lime-500 hover:to-lime-400 text-black font-black py-3 rounded-xl shadow-lg active:scale-95 transition-all border border-lime-300">
+                    <i class="fa-solid fa-plus-circle mr-1"></i> สร้างห้อง (P1)
                 </button>
-
-                <div class="flex items-center gap-2 my-2 text-slate-500 text-xs font-bold uppercase">
-                    <div class="flex-1 h-px bg-slate-700"></div> หรือ <div class="flex-1 h-px bg-slate-700"></div>
-                </div>
-
-                <div class="flex gap-2">
-                    <input type="text" id="joinRoomInput" placeholder="กรอกรหัสห้อง (Room ID)..." class="flex-1 bg-slate-800 border border-slate-600 rounded-xl px-4 py-2.5 text-yellow-300 font-bold focus:outline-none focus:border-yellow-400 uppercase tracking-widest text-center text-sm">
-                    <button onclick="joinRoom()" class="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-black px-5 rounded-xl shadow-lg border border-red-400 active:scale-95 transition-transform text-sm flex items-center gap-1.5 whitespace-nowrap">
-                        <i class="fa-solid fa-right-to-bracket"></i> 2. เข้าร่วมห้อง (P2)
-                    </button>
-                </div>
+                <button onclick="joinRoom()" class="bg-gradient-to-r from-red-600 to-red-500 hover:from-red-500 hover:to-red-400 text-white font-black py-3 rounded-xl shadow-lg active:scale-95 transition-all border border-red-300">
+                    <i class="fa-solid fa-right-to-bracket mr-1"></i> เข้าร่วม (P2)
+                </button>
             </div>
 
-            <!-- Host Display Code -->
-            <div id="lobbyHostWait" class="hidden space-y-4">
-                <div class="bg-black/60 p-4 rounded-xl border border-lime-500/50">
-                    <div class="text-xs text-lime-400 font-bold mb-1">รหัสห้องของคุณ (ส่งให้เพื่อนเข้าร่วม):</div>
-                    <div class="flex items-center justify-center gap-2">
-                        <span id="displayRoomCode" class="text-2xl sm:text-3xl font-black text-yellow-300 tracking-widest select-all">------</span>
-                        <button onclick="copyRoomCode()" class="bg-slate-800 hover:bg-slate-700 p-2 rounded-lg text-yellow-400 text-sm border border-slate-600 active:scale-90" title="คัดลอก">
-                            <i class="fa-solid fa-copy"></i>
-                        </button>
-                    </div>
-                </div>
-                <div class="text-cyan-300 text-sm font-bold animate-pulse flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-spinner animate-spin"></i> กำลังรอผู้เล่น P2 (แมวแดง) เข้าร่วมห้อง...
-                </div>
-            </div>
-
-            <!-- Connecting Spinner -->
-            <div id="lobbyConnecting" class="hidden py-4 text-yellow-300 text-sm font-bold animate-pulse">
-                <i class="fa-solid fa-circle-notch animate-spin text-2xl mb-2"></i><br>
-                กำลังเชื่อมต่อห้องแข่งขันออนไลน์...
+            <div id="lobbyStatus" class="text-xs font-bold text-yellow-300 min-h-[20px] bg-black/40 p-2 rounded-lg border border-slate-700">
+                พร้อมเชื่อมต่อระบบสนามรบ
             </div>
         </div>
     </div>
@@ -220,7 +201,7 @@
                 🪖
             </div>
             <div class="ml-2 sm:ml-3 flex-1">
-                <div class="text-[10px] sm:text-xs font-bold text-lime-400 uppercase tracking-wider">P1 แมวเขียว</div>
+                <div class="text-[10px] sm:text-xs font-bold text-lime-400 uppercase tracking-wider">P1 พันธมิตรแมวเขียว</div>
                 <div class="flex justify-between items-center mb-1">
                     <span id="p1HpText" class="text-xs sm:text-sm font-black text-white glow-text-green">100 HP</span>
                 </div>
@@ -232,8 +213,8 @@
 
         <!-- Center Turn & Wind Info -->
         <div class="ui-panel rounded-xl px-3 sm:px-6 py-2 flex flex-col items-center border-yellow-500 danger-stripes shadow-2xl">
-            <h1 class="text-xs sm:text-base font-black text-yellow-300 uppercase tracking-widest text-center glow-text-yellow" style="text-shadow: 2px 2px 0 #000;">
-                <i class="fa-solid fa-wifi mr-1 text-cyan-400"></i> Online Battle
+            <h1 class="text-xs sm:text-lg font-black text-yellow-300 uppercase tracking-widest text-center glow-text-yellow" style="text-shadow: 2px 2px 0 #000;">
+                <i class="fa-solid fa-shield-cat mr-1"></i> สงครามแมวรถถัง 3D
             </h1>
             
             <div class="flex items-center gap-3 mt-1 bg-slate-900/80 px-3 py-1 rounded-md border border-slate-600">
@@ -255,7 +236,7 @@
                 😼
             </div>
             <div class="mr-2 sm:mr-3 flex-1 text-right">
-                <div class="text-[10px] sm:text-xs font-bold text-red-400 uppercase tracking-wider">P2 แมวแดง</div>
+                <div class="text-[10px] sm:text-xs font-bold text-red-400 uppercase tracking-wider">P2 จักรวรรดิแมวแดง</div>
                 <div class="flex justify-between items-center flex-row-reverse mb-1">
                     <span id="p2HpText" class="text-xs sm:text-sm font-black text-white glow-text-red">100 HP</span>
                 </div>
@@ -267,27 +248,28 @@
 
     </div>
 
-    <!-- Toast Alerts -->
+    <!-- Center Toast Alerts -->
     <div class="absolute inset-0 flex justify-center items-center pointer-events-none z-20">
         <div id="statusToast" class="bg-slate-900/95 text-yellow-300 px-6 py-2 rounded-lg border-2 border-yellow-400 text-base sm:text-xl font-bold shadow-[0_0_20px_rgba(234,179,8,0.7)] transform scale-90 opacity-0 transition-all duration-300">
-            สนามรบสว่างสดใส พร้อมยิงออนไลน์!
+            สนามรบสว่างสดใส พร้อมแรงยิงระดับ 1000%!
         </div>
     </div>
 
-    <!-- Control Toolbars P1 & P2 -->
+    <!-- Separate Control Toolbars for P1 (Left) and P2 (Right) -->
     <div class="absolute bottom-0 w-full p-2 sm:p-4 z-10 flex flex-col md:flex-row justify-between items-end pointer-events-none gap-3">
         
-        <!-- P1 TOOLBAR (LEFT) -->
+        <!-- PLAYER 1 TOOLBAR (LEFT) -->
         <div id="panel-p1" class="ui-panel ui-panel-p1 w-full md:w-[48%] rounded-2xl p-3 pointer-events-auto flex flex-col gap-2 transition-all duration-300">
             <div class="flex justify-between items-center border-b border-lime-800/60 pb-1">
                 <span class="text-xs sm:text-sm font-extrabold text-lime-400 uppercase flex items-center gap-1.5">
-                    <i class="fa-solid fa-gamepad"></i> แถบยิง P1 (แมวเขียว)
+                    <i class="fa-solid fa-gamepad"></i> แถบควบคุมยิง P1 (แมวเขียว)
                 </span>
                 <span id="p1StatusTag" class="text-[10px] bg-lime-900/80 border border-lime-500 text-lime-300 px-2 py-0.5 rounded font-bold">
                     พร้อมยิง
                 </span>
             </div>
 
+            <!-- Weapons Selection Grid P1 -->
             <div class="grid grid-cols-4 gap-1.5">
                 <button onclick="selectWeapon(1, 'standard')" id="p1-wpn-standard" class="weapon-btn active-p1 rounded-lg p-1.5 flex flex-col items-center">
                     <span class="text-lg sm:text-xl">💣</span>
@@ -307,6 +289,7 @@
                 </button>
             </div>
 
+            <!-- Targeting Sliders P1 -->
             <div class="bg-black/50 p-2 rounded-xl border border-lime-900/50 flex flex-col gap-2">
                 <div class="flex items-center gap-2">
                     <div class="w-28 text-xs font-bold text-gray-200">มุมยิง: <span id="p1AngleVal" class="text-yellow-400">45</span>°</div>
@@ -322,23 +305,25 @@
                 </div>
             </div>
 
+            <!-- Fire Action P1 -->
             <button id="p1FireBtn" onclick="fireCannon(1)" class="btn-fire-p1 w-full py-2 rounded-xl text-white font-black text-lg sm:text-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
                 <i class="fa-solid fa-crosshairs"></i> ยิงระเบิด! (P1)
             </button>
         </div>
 
 
-        <!-- P2 TOOLBAR (RIGHT) -->
+        <!-- PLAYER 2 TOOLBAR (RIGHT) -->
         <div id="panel-p2" class="ui-panel ui-panel-p2 w-full md:w-[48%] rounded-2xl p-3 pointer-events-auto flex flex-col gap-2 transition-all duration-300 disabled-panel">
             <div class="flex justify-between items-center border-b border-red-800/60 pb-1">
                 <span class="text-xs sm:text-sm font-extrabold text-red-400 uppercase flex items-center gap-1.5">
-                    <i class="fa-solid fa-gamepad"></i> แถบยิง P2 (แมวแดง)
+                    <i class="fa-solid fa-gamepad"></i> แถบควบคุมยิง P2 (แมวแดง)
                 </span>
                 <span id="p2StatusTag" class="text-[10px] bg-red-950/80 border border-red-600 text-red-300 px-2 py-0.5 rounded font-bold">
                     รอตาเดิน...
                 </span>
             </div>
 
+            <!-- Weapons Selection Grid P2 -->
             <div class="grid grid-cols-4 gap-1.5">
                 <button onclick="selectWeapon(2, 'standard')" id="p2-wpn-standard" class="weapon-btn active-p2 rounded-lg p-1.5 flex flex-col items-center">
                     <span class="text-lg sm:text-xl">💣</span>
@@ -358,6 +343,7 @@
                 </button>
             </div>
 
+            <!-- Targeting Sliders P2 -->
             <div class="bg-black/50 p-2 rounded-xl border border-red-900/50 flex flex-col gap-2">
                 <div class="flex items-center gap-2">
                     <div class="w-28 text-xs font-bold text-gray-200">มุมยิง: <span id="p2AngleVal" class="text-yellow-400">135</span>°</div>
@@ -373,6 +359,7 @@
                 </div>
             </div>
 
+            <!-- Fire Action P2 -->
             <button id="p2FireBtn" onclick="fireCannon(2)" class="btn-fire-p2 w-full py-2 rounded-xl text-white font-black text-lg sm:text-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
                 <i class="fa-solid fa-crosshairs"></i> ยิงระเบิด! (P2)
             </button>
@@ -380,7 +367,7 @@
 
     </div>
 
-    <!-- Audio Toggle -->
+    <!-- Audio Toggle Button -->
     <div class="absolute bottom-24 right-4 z-20">
         <button onclick="toggleAudio()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 rounded-full border border-yellow-400/80 flex items-center justify-center text-yellow-400 shadow-xl">
             <i class="fa-solid fa-volume-high text-lg audioIcon"></i>
@@ -392,127 +379,48 @@
         <div class="bg-slate-900 border-2 border-yellow-500 p-8 rounded-2xl max-w-md w-full text-center shadow-[0_0_50px_rgba(202,138,4,0.5)] relative overflow-hidden">
             <div class="absolute top-0 left-0 w-full h-2 danger-stripes"></div>
             
-            <div id="winnerTextIcon" class="text-7xl mb-4">🎖️</div>
+            <div id="winnerTextIcon" class="text-7xl mb-4 drop-shadow-[0_0_20px_rgba(255,255,255,0.6)]">🎖️</div>
             <h2 id="winnerText" class="text-3xl font-black text-yellow-400 mb-2 uppercase tracking-wide">ผู้ชนะคือ แมวเขียว!</h2>
             <p class="text-gray-300 text-sm mb-6">ชัยชนะแห่งสนามรบ 3D ตกเป็นของท่านแล้ว!</p>
 
-            <button onclick="resetGame(true)" class="w-full bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black font-black text-xl py-3 rounded-xl shadow-xl active:scale-95 border-2 border-yellow-300">
+            <div class="bg-black/60 p-4 rounded-lg mb-6 border border-slate-700 text-left text-sm text-gray-300 space-y-2">
+                <div class="flex justify-between border-b border-slate-700 pb-1">
+                    <span>จำนวนรอบการรบ:</span><span id="statRounds" class="font-bold text-white">0</span>
+                </div>
+                <div class="flex justify-between pt-1">
+                    <span>พลังทำลายล้างสูงสุด:</span><span class="font-bold text-yellow-400">กระสุนระดับ 1000%</span>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="w-full bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black font-black text-xl py-3 rounded-xl shadow-xl active:scale-95 border-2 border-yellow-300">
                 <i class="fa-solid fa-rotate-right mr-2"></i> สั่งการเริ่มรบใหม่
             </button>
         </div>
     </div>
 
     <script>
-        // Realtime Network PeerJS Engine
-        let myRole = null; // 1 = P1 (Host), 2 = P2 (Client)
-        let peer = null;
-        let conn = null;
+        // ==================== FIREBASE FIRESTORE SETUP ====================
+        const firebaseConfig = {
+          apiKey: "AIzaSyC7yMdPOHmAWFt4rorvObO7fOAILemgq6M",
+          authDomain: "iot1-d8749.firebaseapp.com",
+          databaseURL: "https://iot1-d8749-default-rtdb.firebaseio.com",
+          projectId: "iot1-d8749",
+          storageBucket: "iot1-d8749.firebasestorage.app",
+          messagingSenderId: "813207054009",
+          appId: "1:813207054009:web:63c10ed387227af4e85d68",
+          measurementId: "G-8ECH4W0LRN"
+        };
 
-        function createRoom() {
-            myRole = 1;
-            const randomCode = Math.floor(100000 + Math.random() * 900000).toString();
-            
-            document.getElementById('lobbyInitial').classList.add('hidden');
-            document.getElementById('lobbyHostWait').classList.remove('hidden');
-            document.getElementById('displayRoomCode').innerText = randomCode;
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
 
-            peer = new Peer('cattank-' + randomCode);
+        let myRole = null; // 1 (P1) or 2 (P2)
+        let currentRoomId = null;
+        let roomRef = null;
+        let unsubscribeRoom = null;
+        let lastProcessedFireTime = 0;
 
-            peer.on('open', (id) => {
-                console.log('Room Created with ID:', id);
-            });
-
-            peer.on('connection', (c) => {
-                conn = c;
-                setupNetworkHandlers();
-                showToast("P2 เข้าร่วมห้องแล้ว! เริ่มการรบได้");
-                document.getElementById('lobbyModal').classList.add('hidden');
-                updateTurnUI();
-            });
-
-            peer.on('error', (err) => {
-                alert('เกิดข้อผิดพลาดในการสร้างห้อง: ' + err.type);
-                location.reload();
-            });
-        }
-
-        function joinRoom() {
-            const codeInput = document.getElementById('joinRoomInput').value.trim();
-            if (!codeInput) {
-                alert('กรุณากรอกรหัสห้อง!');
-                return;
-            }
-
-            myRole = 2;
-            document.getElementById('lobbyInitial').classList.add('hidden');
-            document.getElementById('lobbyConnecting').classList.remove('hidden');
-
-            peer = new Peer();
-
-            peer.on('open', () => {
-                conn = peer.connect('cattank-' + codeInput);
-
-                conn.on('open', () => {
-                    setupNetworkHandlers();
-                    document.getElementById('lobbyModal').classList.add('hidden');
-                    showToast("เชื่อมต่อห้องสำเร็จ! คุณคือ P2 แมวแดง");
-                    updateTurnUI();
-                });
-
-                conn.on('error', (err) => {
-                    alert('ไม่สามารถเชื่อมต่อห้องได้ ตรวจสอบรหัสห้องอีกครั้ง!');
-                    location.reload();
-                });
-            });
-        }
-
-        function copyRoomCode() {
-            const code = document.getElementById('displayRoomCode').innerText;
-            navigator.clipboard.writeText(code);
-            showToast("คัดลอกรหัสห้องแล้ว!");
-        }
-
-        function sendNetworkData(data) {
-            if (conn && conn.open) {
-                conn.send(data);
-            }
-        }
-
-        function setupNetworkHandlers() {
-            conn.on('data', (data) => {
-                if (data.type === 'AIM') {
-                    const p = players[data.pid];
-                    p.angle = data.angle;
-                    p.power = data.power;
-                    document.getElementById(`p${data.pid}AngleSlider`).value = data.angle;
-                    document.getElementById(`p${data.pid}AngleVal`).innerText = data.angle;
-                    document.getElementById(`p${data.pid}PowerSlider`).value = data.power;
-                    document.getElementById(`p${data.pid}PowerVal`).innerText = data.power;
-                    updateAimVisuals();
-                } 
-                else if (data.type === 'WEAPON') {
-                    players[data.pid].selectedWeapon = data.weapon;
-                    document.querySelectorAll(`#panel-p${data.pid} .weapon-btn`).forEach(b => {
-                        b.classList.remove(`active-p${data.pid}`);
-                    });
-                    document.getElementById(`p${data.pid}-wpn-${data.weapon}`).classList.add(`active-p${data.pid}`);
-                    updateAimVisuals();
-                }
-                else if (data.type === 'FIRE') {
-                    executeFire(data.pid);
-                }
-                else if (data.type === 'RESET') {
-                    resetGame(false);
-                }
-            });
-
-            conn.on('close', () => {
-                alert('ผู้เล่นอีกฝั่งออกจากเกมแล้ว');
-                location.reload();
-            });
-        }
-
-        // Web Audio Synthesizer
+        // SoundFX Synthesizer
         class SoundFX {
             constructor() {
                 this.ctx = null;
@@ -569,6 +477,7 @@
             });
         }
 
+        // Weapon Specifications
         const WEAPONS = {
             standard: { name: 'ระเบิดมือ', damage: 25, radius: 14, speedMult: 1.0, color: 0xfacc15, emoji: '💣', type: 'single' },
             gas:      { name: 'แก๊สพิษ', damage: 15, radius: 22, speedMult: 0.85, color: 0x84cc16, emoji: '☣️', type: 'gas' },
@@ -576,17 +485,25 @@
             nuke:     { name: 'นิวเคลียร์', damage: 55, radius: 32, speedMult: 0.7, color: 0xef4444, emoji: '☢️', type: 'nuke' }
         };
 
-        let currentTurn = 1;
+        // Game State Variables
+        let currentTurn = 1; // 1 or 2
         let isProjectilesActive = false;
         let totalRounds = 0;
         let isGameOver = false;
         let wind = 0;
 
         const players = {
-            1: { id: 1, name: 'P1 แมวเขียว', color: 0x84cc16, darkColor: 0x3f6212, x: -60, z: 0, hp: 100, angle: 45, power: 100, selectedWeapon: 'standard' },
-            2: { id: 2, name: 'P2 แมวแดง', color: 0xef4444, darkColor: 0x991b1b, x: 60, z: 0, hp: 100, angle: 135, power: 100, selectedWeapon: 'standard' }
+            1: {
+                id: 1, name: 'P1 พันธมิตรแมวเขียว', color: 0x84cc16, darkColor: 0x3f6212,
+                x: -60, z: 0, hp: 100, angle: 45, power: 100, selectedWeapon: 'standard', mesh: null, turretMesh: null, barrelMesh: null
+            },
+            2: {
+                id: 2, name: 'P2 จักรวรรดิแมวแดง', color: 0xef4444, darkColor: 0x991b1b,
+                x: 60, z: 0, hp: 100, angle: 135, power: 100, selectedWeapon: 'standard', mesh: null, turretMesh: null, barrelMesh: null
+            }
         };
 
+        // Three.js Core Setup
         let scene, camera, renderer;
         let terrainGeometry, terrainMesh;
         const TERRAIN_WIDTH = 240;
@@ -599,6 +516,147 @@
         let particles3D = [];
         let searchLights = [];
 
+        // ==================== LOBBY & FIRESTORE REALTIME SYNC ====================
+        async function createRoom() {
+            const inputId = document.getElementById('roomIdInput').value.trim().toUpperCase();
+            if (!inputId) return alert('กรุณากรอกรหัสห้อง!');
+            
+            currentRoomId = inputId;
+            roomRef = db.collection('cat_tank_rooms').doc(currentRoomId);
+
+            document.getElementById('lobbyStatus').innerText = 'กำลังสร้างห้อง...';
+
+            const initialWind = (Math.random() * 8 - 4);
+            const initialData = {
+                p1Connected: true,
+                p2Connected: false,
+                currentTurn: 1,
+                wind: initialWind,
+                p1Hp: 100, p2Hp: 100,
+                p1Angle: 45, p1Power: 100, p1Wpn: 'standard',
+                p2Angle: 135, p2Power: 100, p2Wpn: 'standard',
+                lastFire: null,
+                totalRounds: 0,
+                status: 'waiting'
+            };
+
+            await roomRef.set(initialData);
+            myRole = 1;
+            document.getElementById('lobbyStatus').innerText = `สร้างห้อง [${currentRoomId}] สำเร็จ! รอผู้เล่น P2 เข้ามา...`;
+            startRoomListener();
+        }
+
+        async function joinRoom() {
+            const inputId = document.getElementById('roomIdInput').value.trim().toUpperCase();
+            if (!inputId) return alert('กรุณากรอกรหัสห้อง!');
+            
+            currentRoomId = inputId;
+            roomRef = db.collection('cat_tank_rooms').doc(currentRoomId);
+
+            document.getElementById('lobbyStatus').innerText = 'กำลังค้นหาห้อง...';
+
+            const doc = await roomRef.get();
+            if (!doc.exists) {
+                document.getElementById('lobbyStatus').innerText = 'ไม่พบรหัสห้องนี้!';
+                return;
+            }
+
+            myRole = 2;
+            await roomRef.update({
+                p2Connected: true,
+                status: 'playing'
+            });
+
+            document.getElementById('lobbyStatus').innerText = 'เข้าร่วมสำเร็จ!';
+            startRoomListener();
+        }
+
+        function startRoomListener() {
+            if (unsubscribeRoom) unsubscribeRoom();
+
+            unsubscribeRoom = roomRef.onSnapshot((snapshot) => {
+                if (!snapshot.exists) return;
+                const data = snapshot.data();
+
+                if (data.status === 'waiting' && myRole === 1) {
+                    document.getElementById('lobbyStatus').innerText = `รหัสห้อง: [${currentRoomId}] - รอผู้เล่น 2 เข้าห้อง...`;
+                    return;
+                }
+
+                document.getElementById('roomModal').classList.add('hidden');
+
+                // Sync HP, Turn, Wind
+                players[1].hp = data.p1Hp;
+                players[2].hp = data.p2Hp;
+                currentTurn = data.currentTurn;
+                wind = data.wind;
+                totalRounds = data.totalRounds || 0;
+
+                // Sync opponent inputs
+                if (myRole !== 1) {
+                    players[1].angle = data.p1Angle;
+                    players[1].power = data.p1Power;
+                    players[1].selectedWeapon = data.p1Wpn;
+                    updateUIForPlayer(1);
+                }
+                if (myRole !== 2) {
+                    players[2].angle = data.p2Angle;
+                    players[2].power = data.p2Power;
+                    players[2].selectedWeapon = data.p2Wpn;
+                    updateUIForPlayer(2);
+                }
+
+                // Sync Wind UI
+                const windValEl = document.getElementById('windVal');
+                const windIcon = document.getElementById('windIcon');
+                if (windValEl && windIcon) {
+                    windValEl.innerText = Math.abs(wind).toFixed(1);
+                    windIcon.className = wind < 0 ? "fa-solid fa-arrow-left text-cyan-400 text-sm" : "fa-solid fa-arrow-right text-cyan-400 text-sm";
+                }
+
+                updateHealthUI();
+                updateTurnUI();
+
+                // Fire Trigger Sync
+                if (data.lastFire && data.lastFire.time > lastProcessedFireTime) {
+                    lastProcessedFireTime = data.lastFire.time;
+                    executeFireFromNetwork(data.lastFire);
+                }
+            });
+        }
+
+        function updateUIForPlayer(pid) {
+            const p = players[pid];
+            document.getElementById(`p${pid}AngleSlider`).value = p.angle;
+            document.getElementById(`p${pid}AngleVal`).innerText = p.angle;
+            document.getElementById(`p${pid}PowerSlider`).value = p.power;
+            document.getElementById(`p${pid}PowerVal`).innerText = p.power;
+
+            document.querySelectorAll(`#panel-p${pid} .weapon-btn`).forEach(b => {
+                b.classList.remove(`active-p${pid}`);
+            });
+            const wpnBtn = document.getElementById(`p${pid}-wpn-${p.selectedWeapon}`);
+            if (wpnBtn) wpnBtn.classList.add(`active-p${pid}`);
+
+            updateAimVisuals();
+        }
+
+        function syncPlayerInputsToFirestore() {
+            if (!roomRef) return;
+            const updateObj = {};
+            if (myRole === 1) {
+                updateObj.p1Angle = players[1].angle;
+                updateObj.p1Power = players[1].power;
+                updateObj.p1Wpn = players[1].selectedWeapon;
+            } else if (myRole === 2) {
+                updateObj.p2Angle = players[2].angle;
+                updateObj.p2Power = players[2].power;
+                updateObj.p2Wpn = players[2].selectedWeapon;
+            }
+            roomRef.update(updateObj);
+        }
+
+        // ==================== 3D GRAPHICS ENGINE ====================
         function init3D() {
             const container = document.getElementById('canvas-container');
             
@@ -627,7 +685,19 @@
             const mainSunLight = new THREE.DirectionalLight(0xfffbeb, 1.7);
             mainSunLight.position.set(60, 120, 70);
             mainSunLight.castShadow = true;
+            mainSunLight.shadow.mapSize.width = 2048;
+            mainSunLight.shadow.mapSize.height = 2048;
+            mainSunLight.shadow.camera.near = 0.5;
+            mainSunLight.shadow.camera.far = 400;
+            mainSunLight.shadow.camera.left = -140;
+            mainSunLight.shadow.camera.right = 140;
+            mainSunLight.shadow.camera.top = 80;
+            mainSunLight.shadow.camera.bottom = -80;
             scene.add(mainSunLight);
+
+            const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.6);
+            fillLight.position.set(-70, 90, -50);
+            scene.add(fillLight);
 
             buildTerrain();
 
@@ -649,21 +719,28 @@
         function getTerrainHeight(worldX, worldZ) {
             const normX = (worldX + TERRAIN_WIDTH / 2) / TERRAIN_WIDTH;
             const normZ = (worldZ + TERRAIN_DEPTH / 2) / TERRAIN_DEPTH;
+
             const ix = Math.min(TERRAIN_SEGMENTS_X, Math.max(0, Math.floor(normX * TERRAIN_SEGMENTS_X)));
             const iz = Math.min(TERRAIN_SEGMENTS_Z, Math.max(0, Math.floor(normZ * TERRAIN_SEGMENTS_Z)));
+
             return heightData[getGridIndex(ix, iz)];
         }
 
         function buildTerrain() {
-            terrainGeometry = new THREE.PlaneGeometry(TERRAIN_WIDTH, TERRAIN_DEPTH, TERRAIN_SEGMENTS_X, TERRAIN_SEGMENTS_Z);
+            terrainGeometry = new THREE.PlaneGeometry(
+                TERRAIN_WIDTH, TERRAIN_DEPTH,
+                TERRAIN_SEGMENTS_X, TERRAIN_SEGMENTS_Z
+            );
             terrainGeometry.rotateX(-Math.PI / 2);
 
             const posAttr = terrainGeometry.attributes.position;
             for (let i = 0; i < posAttr.count; i++) {
                 const x = posAttr.getX(i);
                 const z = posAttr.getZ(i);
+
                 let h = Math.sin(x * 0.04) * 6 + Math.cos(z * 0.07) * 3 + Math.sin(x * 0.02) * 9;
                 h -= Math.exp(-Math.pow(x * 0.035, 2)) * 4;
+
                 posAttr.setY(i, h);
 
                 const ix = Math.round(((x + TERRAIN_WIDTH / 2) / TERRAIN_WIDTH) * TERRAIN_SEGMENTS_X);
@@ -674,7 +751,10 @@
             terrainGeometry.computeVertexNormals();
 
             const terrainMat = new THREE.MeshStandardMaterial({
-                color: 0x5b8a3b, roughness: 0.75, metalness: 0.05, flatShading: true
+                color: 0x5b8a3b,
+                roughness: 0.75,
+                metalness: 0.05,
+                flatShading: true
             });
 
             terrainMesh = new THREE.Mesh(terrainGeometry, terrainMat);
@@ -687,33 +767,86 @@
 
             const trackGeo = new THREE.BoxGeometry(7, 3, 12);
             const trackMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
-            const trackL = new THREE.Mesh(trackGeo, trackMat); trackL.position.set(-4, 1.5, 0); group.add(trackL);
-            const trackR = new THREE.Mesh(trackGeo, trackMat); trackR.position.set(4, 1.5, 0); group.add(trackR);
+            
+            const trackL = new THREE.Mesh(trackGeo, trackMat);
+            trackL.position.set(-4, 1.5, 0);
+            trackL.castShadow = true;
+            group.add(trackL);
+
+            const trackR = new THREE.Mesh(trackGeo, trackMat);
+            trackR.position.set(4, 1.5, 0);
+            trackR.castShadow = true;
+            group.add(trackR);
 
             const hullGeo = new THREE.BoxGeometry(8, 3.5, 10);
-            const hullMat = new THREE.MeshStandardMaterial({ color: playerData.darkColor, roughness: 0.5 });
-            const hull = new THREE.Mesh(hullGeo, hullMat); hull.position.set(0, 3, 0); group.add(hull);
+            const hullMat = new THREE.MeshStandardMaterial({ color: playerData.darkColor, roughness: 0.5, metalness: 0.3 });
+            const hull = new THREE.Mesh(hullGeo, hullMat);
+            hull.position.set(0, 3, 0);
+            hull.castShadow = true;
+            group.add(hull);
 
-            const turretGroup = new THREE.Group(); turretGroup.position.set(0, 5, 0);
+            const stripGeo = new THREE.BoxGeometry(8.2, 0.8, 10.2);
+            const stripMat = new THREE.MeshStandardMaterial({ color: mainColor });
+            const strip = new THREE.Mesh(stripGeo, stripMat);
+            strip.position.set(0, 3, 0);
+            group.add(strip);
+
+            const turretGroup = new THREE.Group();
+            turretGroup.position.set(0, 5, 0);
+
             const turretGeo = new THREE.SphereGeometry(3, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2);
-            const turret = new THREE.Mesh(turretGeo, hullMat); turretGroup.add(turret);
+            const turretMat = new THREE.MeshStandardMaterial({ color: playerData.darkColor, roughness: 0.4 });
+            const turret = new THREE.Mesh(turretGeo, turretMat);
+            turret.castShadow = true;
+            turretGroup.add(turret);
 
             const catHeadGeo = new THREE.SphereGeometry(2.2, 16, 16);
             const catHeadMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
-            const catHead = new THREE.Mesh(catHeadGeo, catHeadMat); catHead.position.set(0, 2, 0); turretGroup.add(catHead);
+            const catHead = new THREE.Mesh(catHeadGeo, catHeadMat);
+            catHead.position.set(0, 2, 0);
+            turretGroup.add(catHead);
+
+            const earGeo = new THREE.ConeGeometry(0.8, 1.5, 4);
+            const earMat = new THREE.MeshStandardMaterial({ color: playerData.id === 1 ? 0x84cc16 : 0xef4444 });
+            
+            const earL = new THREE.Mesh(earGeo, earMat);
+            earL.position.set(-1.2, 3.8, 0);
+            earL.rotation.z = 0.2;
+            turretGroup.add(earL);
+
+            const earR = new THREE.Mesh(earGeo, earMat);
+            earR.position.set(1.2, 3.8, 0);
+            earR.rotation.z = -0.2;
+            turretGroup.add(earR);
+
+            const helmetGeo = new THREE.CylinderGeometry(2.3, 2.5, 1, 16);
+            const helmetMat = new THREE.MeshStandardMaterial({ color: playerData.id === 1 ? 0x3f6212 : 0x991b1b });
+            const helmet = new THREE.Mesh(helmetGeo, helmetMat);
+            helmet.position.set(0, 3.5, 0);
+            turretGroup.add(helmet);
 
             const barrelGroup = new THREE.Group();
+            barrelGroup.position.set(0, 0, 0);
+
             const barrelGeo = new THREE.CylinderGeometry(0.5, 0.6, 9, 12);
-            barrelGeo.rotateX(Math.PI / 2); barrelGeo.translate(0, 0, 4.5);
-            const barrel = new THREE.Mesh(barrelGeo, new THREE.MeshStandardMaterial({ color: 0x1e293b }));
-            barrelGroup.add(barrel); turretGroup.add(barrelGroup); group.add(turretGroup);
+            barrelGeo.rotateX(Math.PI / 2);
+            barrelGeo.translate(0, 0, 4.5);
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 });
+            const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+            barrel.castShadow = true;
+            barrelGroup.add(barrel);
+
+            turretGroup.add(barrelGroup);
+            group.add(turretGroup);
 
             playerData.turretMesh = turretGroup;
             playerData.barrelMesh = barrelGroup;
 
             const lineMat = new THREE.LineDashedMaterial({ color: mainColor, dashSize: 2, gapSize: 1, opacity: 0.9, transparent: true });
-            const aimLine = new THREE.Line(new THREE.BufferGeometry(), lineMat);
-            group.userData.aimLine = aimLine; scene.add(aimLine);
+            const lineGeo = new THREE.BufferGeometry();
+            const aimLine = new THREE.Line(lineGeo, lineMat);
+            group.userData.aimLine = aimLine;
+            scene.add(aimLine);
 
             return group;
         }
@@ -722,9 +855,21 @@
             for (let i = 0; i < 3; i++) {
                 const lightSpot = new THREE.SpotLight(0xfef08a, 1.8, 160, Math.PI / 7, 0.5, 1);
                 lightSpot.position.set((i - 1) * 80, 0, -35);
-                const targetObj = new THREE.Object3D(); targetObj.position.set((i - 1) * 80, 70, 0);
-                scene.add(targetObj); lightSpot.target = targetObj; scene.add(lightSpot);
-                searchLights.push({ light: lightSpot, target: targetObj, baseX: (i - 1) * 80, speed: 0.012 + i * 0.004, time: i * 2 });
+                
+                const targetObj = new THREE.Object3D();
+                targetObj.position.set((i - 1) * 80, 70, 0);
+                scene.add(targetObj);
+                
+                lightSpot.target = targetObj;
+                scene.add(lightSpot);
+
+                searchLights.push({
+                    light: lightSpot,
+                    target: targetObj,
+                    baseX: (i - 1) * 80,
+                    speed: 0.012 + i * 0.004,
+                    time: i * 2
+                });
             }
         }
 
@@ -753,19 +898,32 @@
                 const aimLine = p.mesh.userData.aimLine;
                 if (currentTurn === pid && !isProjectilesActive && !isGameOver) {
                     aimLine.visible = true;
+
                     const points = [];
                     const wpn = WEAPONS[p.selectedWeapon];
                     const speed = getLaunchSpeed(p.power, wpn);
 
-                    let dirX = Math.cos(rad); let dirY = Math.sin(rad);
-                    let currX = p.x + dirX * 8; let currY = p.y + 6 + dirY * 8; let currZ = p.z;
-                    let vx = dirX * speed; let vy = dirY * speed; let vz = 0;
+                    let dirX = Math.cos(rad);
+                    let dirY = Math.sin(rad);
 
-                    for (let step = 0; step < 60; step++) {
+                    let currX = p.x + dirX * 8;
+                    let currY = p.y + 6 + dirY * 8;
+                    let currZ = p.z;
+
+                    let vx = dirX * speed;
+                    let vy = dirY * speed;
+                    let vz = 0;
+
+                    const totalSteps = Math.min(100, Math.floor(30 + (p.power / 100) * 15));
+                    for (let step = 0; step < totalSteps; step++) {
                         points.push(new THREE.Vector3(currX, currY, currZ));
-                        currX += vx * 0.1; currY += vy * 0.1; currZ += vz * 0.1;
-                        vy -= 9.8 * 0.1 * 0.45; vx += wind * 0.015;
+                        currX += vx * 0.1;
+                        currY += vy * 0.1;
+                        currZ += vz * 0.1;
+                        vy -= 9.8 * 0.1 * 0.45;
+                        vx += wind * 0.015;
                     }
+
                     aimLine.geometry.setFromPoints(points);
                     aimLine.computeLineDistances();
                 } else {
@@ -774,28 +932,27 @@
             });
         }
 
+        // Adjust Angle and Power (Syncing with Firestore)
         function adjustAim(pid, type, delta) {
-            if (isProjectilesActive || pid !== currentTurn || (myRole && myRole !== pid)) return;
+            if (isProjectilesActive || pid !== currentTurn || pid !== myRole) return;
             const p = players[pid];
             let newVal = p[type] + delta;
 
-            if (type === 'angle') newVal = Math.max(0, Math.min(180, newVal));
-            else newVal = Math.max(10, Math.min(1000, newVal));
-
-            document.getElementById(`p${pid}${type.charAt(0).toUpperCase() + type.slice(1)}Slider`).value = newVal;
-            document.getElementById(`p${pid}${type.charAt(0).toUpperCase() + type.slice(1)}Val`).innerText = newVal;
+            if (type === 'angle') {
+                newVal = Math.max(0, Math.min(180, newVal));
+            } else {
+                newVal = Math.max(10, Math.min(1000, newVal));
+            }
             p[type] = newVal;
-            updateAimVisuals();
-
-            sendNetworkData({ type: 'AIM', pid, angle: p.angle, power: p.power });
+            updateUIForPlayer(pid);
+            syncPlayerInputsToFirestore();
         }
 
         function setAimRaw(pid, type, val) {
-            if (isProjectilesActive || pid !== currentTurn || (myRole && myRole !== pid)) return;
+            if (isProjectilesActive || pid !== currentTurn || pid !== myRole) return;
             players[pid][type] = val;
-            document.getElementById(`p${pid}${type.charAt(0).toUpperCase() + type.slice(1)}Val`).innerText = val;
-            updateAimVisuals();
-            sendNetworkData({ type: 'AIM', pid, angle: players[pid].angle, power: players[pid].power });
+            updateUIForPlayer(pid);
+            syncPlayerInputsToFirestore();
         }
 
         document.getElementById('p1AngleSlider').addEventListener('input', (e) => setAimRaw(1, 'angle', parseInt(e.target.value)));
@@ -804,44 +961,48 @@
         document.getElementById('p2PowerSlider').addEventListener('input', (e) => setAimRaw(2, 'power', parseInt(e.target.value)));
 
         function selectWeapon(pid, type) {
-            if (isProjectilesActive || pid !== currentTurn || (myRole && myRole !== pid)) return;
+            if (isProjectilesActive || pid !== currentTurn || pid !== myRole) return;
             players[pid].selectedWeapon = type;
-
-            document.querySelectorAll(`#panel-p${pid} .weapon-btn`).forEach(b => b.classList.remove(`active-p${pid}`));
-            document.getElementById(`p${pid}-wpn-${type}`).classList.add(`active-p${pid}`);
-            updateAimVisuals();
-
-            sendNetworkData({ type: 'WEAPON', pid, weapon: type });
-        }
-
-        function randomizeWind() {
-            wind = (Math.random() * 8 - 4);
-            document.getElementById('windVal').innerText = Math.abs(wind).toFixed(1);
-            document.getElementById('windIcon').className = wind < 0 ? "fa-solid fa-arrow-left text-cyan-400 text-sm" : "fa-solid fa-arrow-right text-cyan-400 text-sm";
+            updateUIForPlayer(pid);
+            syncPlayerInputsToFirestore();
         }
 
         function updateTurnUI() {
+            const isMyTurn = currentTurn === myRole;
             const isP1 = currentTurn === 1;
 
             const p1Panel = document.getElementById('panel-p1');
             const p2Panel = document.getElementById('panel-p2');
+            const p1Tag = document.getElementById('p1StatusTag');
+            const p2Tag = document.getElementById('p2StatusTag');
 
-            // Disable panels based on role and turn
+            // Lock panels based on Role & Current Turn
             if (myRole === 1) {
                 p2Panel.classList.add('disabled-panel');
-                if (isP1) p1Panel.classList.remove('disabled-panel');
+                if (isMyTurn) p1Panel.classList.remove('disabled-panel');
                 else p1Panel.classList.add('disabled-panel');
             } else if (myRole === 2) {
                 p1Panel.classList.add('disabled-panel');
-                if (!isP1) p2Panel.classList.remove('disabled-panel');
+                if (isMyTurn) p2Panel.classList.remove('disabled-panel');
                 else p2Panel.classList.add('disabled-panel');
+            }
+
+            if (isP1) {
+                p1Tag.innerText = myRole === 1 ? (isMyTurn ? "ถึงตาคุณยิง!" : "รอคู่แข่ง...") : "ตาแมวเขียว...";
+                p1Tag.className = "text-[10px] bg-lime-900 border border-lime-400 text-lime-300 px-2 py-0.5 rounded font-bold " + (isMyTurn && myRole===1 ? "animate-pulse" : "");
+                p2Tag.innerText = "รอตาเดิน...";
+                p2Tag.className = "text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-bold";
+            } else {
+                p2Tag.innerText = myRole === 2 ? (isMyTurn ? "ถึงตาคุณยิง!" : "รอคู่แข่ง...") : "ตาแมวแดง...";
+                p2Tag.className = "text-[10px] bg-red-900 border border-red-400 text-red-300 px-2 py-0.5 rounded font-bold " + (isMyTurn && myRole===2 ? "animate-pulse" : "");
+                p1Tag.innerText = "รอตาเดิน...";
+                p1Tag.className = "text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-bold";
             }
 
             const badge = document.getElementById('turnBadge');
             badge.className = `text-xs sm:text-sm font-bold ${isP1 ? 'text-lime-400 glow-text-green' : 'text-red-400 glow-text-red'}`;
-            badge.innerHTML = `<i class="fa-solid fa-crosshairs animate-spin-slow mr-1"></i> ตาของ: ${isP1 ? 'P1 แมวเขียว' : 'P2 แมวแดง'}`;
+            badge.innerHTML = `<i class="fa-solid fa-crosshairs animate-spin-slow mr-1"></i> ตาของ: ${isP1 ? 'P1 แมวเขียว' : 'P2 แมวแดง'} ${isMyTurn ? '(ตาคุณ!)' : ''}`;
 
-            showToast(`เริ่มตาเดินของ ${players[currentTurn].name}!`);
             updateAimVisuals();
         }
 
@@ -856,60 +1017,115 @@
             }, 2000);
         }
 
+        // Local Fire Action triggers network state write
         function fireCannon(pid) {
-            if (isProjectilesActive || isGameOver || pid !== currentTurn || (myRole && myRole !== pid)) return;
-            
-            sendNetworkData({ type: 'FIRE', pid });
-            executeFire(pid);
+            if (isProjectilesActive || isGameOver || pid !== currentTurn || pid !== myRole) return;
+
+            roomRef.update({
+                lastFire: {
+                    pid: pid,
+                    angle: players[pid].angle,
+                    power: players[pid].power,
+                    wpn: players[pid].selectedWeapon,
+                    time: Date.now()
+                }
+            });
         }
 
-        function executeFire(pid) {
+        // Execute Fire Action when Firestore update arrives
+        function executeFireFromNetwork(fireData) {
+            const pid = fireData.pid;
+            const p = players[pid];
+            p.angle = fireData.angle;
+            p.power = fireData.power;
+            p.selectedWeapon = fireData.wpn;
+            updateUIForPlayer(pid);
+
             sfx.playShoot();
             isProjectilesActive = true;
 
-            const p = players[pid];
             const wpn = WEAPONS[p.selectedWeapon];
             const rad = (p.angle * Math.PI) / 180;
-            const dirX = Math.cos(rad); const dirY = Math.sin(rad);
+            const dirX = Math.cos(rad);
+            const dirY = Math.sin(rad);
 
             const startX = p.x + dirX * 9;
             const startY = p.y + 6 + dirY * 9;
             const startZ = p.z;
+
             const speed = getLaunchSpeed(p.power, wpn);
+
+            const particleCount = Math.min(40, Math.floor(15 + (p.power / 100) * 5));
+            for (let i = 0; i < particleCount; i++) {
+                createParticle3D(
+                    startX, startY, startZ,
+                    dirX * (Math.random() * 12 + 3) + (Math.random() - 0.5) * 4,
+                    dirY * (Math.random() * 12 + 3) + (Math.random() - 0.5) * 4,
+                    (Math.random() - 0.5) * 4,
+                    0xfacc15, Math.random() * 1.8 + 0.5, 0.6
+                );
+            }
 
             if (wpn.type === 'split') {
                 [-0.15, 0, 0.15].forEach(angleOffset => {
                     const spreadRad = rad + angleOffset;
-                    spawn3DProjectile(startX, startY, startZ, Math.cos(spreadRad) * speed, Math.sin(spreadRad) * speed, 0, wpn);
+                    spawn3DProjectile(
+                        startX, startY, startZ,
+                        Math.cos(spreadRad) * speed,
+                        Math.sin(spreadRad) * speed,
+                        0, wpn
+                    );
                 });
             } else {
-                spawn3DProjectile(startX, startY, startZ, dirX * speed, dirY * speed, 0, wpn);
+                spawn3DProjectile(
+                    startX, startY, startZ,
+                    dirX * speed, dirY * speed, 0, wpn
+                );
             }
+
             updateAimVisuals();
         }
 
         function spawn3DProjectile(x, y, z, vx, vy, vz, wpn) {
             const geo = new THREE.SphereGeometry(wpn.type === 'nuke' ? 2.0 : 1.2, 16, 16);
-            const mat = new THREE.MeshStandardMaterial({ color: wpn.color, emissive: wpn.color, emissiveIntensity: 1.0 });
+            const mat = new THREE.MeshStandardMaterial({
+                color: wpn.color,
+                emissive: wpn.color,
+                emissiveIntensity: 1.0,
+                roughness: 0.1
+            });
             const mesh = new THREE.Mesh(geo, mat);
             mesh.position.set(x, y, z);
             scene.add(mesh);
-            active3DProjectiles.push({ mesh, vx, vy, vz, data: wpn });
+
+            active3DProjectiles.push({
+                mesh: mesh,
+                vx: vx, vy: vy, vz: vz,
+                data: wpn
+            });
         }
 
         function trigger3DExplosion(x, y, z, wpn) {
-            sfx.playExplode(wpn.type === 'nuke');
+            const isNuke = wpn.type === 'nuke';
+            const isGas = wpn.type === 'gas';
+
+            sfx.playExplode(isNuke);
+            triggerCameraShake(isNuke ? 3.8 : 1.8);
+
             const radius = wpn.radius;
 
             const posAttr = terrainGeometry.attributes.position;
             for (let i = 0; i < posAttr.count; i++) {
                 const vx = posAttr.getX(i);
                 const vz = posAttr.getZ(i);
+
                 const dist = Math.hypot(vx - x, vz - z);
                 if (dist < radius) {
                     const craterFactor = Math.cos((dist / radius) * (Math.PI / 2));
-                    const newY = posAttr.getY(i) - craterFactor * (radius * 0.45);
+                    const currentY = posAttr.getY(i);
+                    const newY = currentY - craterFactor * (radius * 0.45);
                     posAttr.setY(i, newY);
+
                     const ix = Math.round(((vx + TERRAIN_WIDTH / 2) / TERRAIN_WIDTH) * TERRAIN_SEGMENTS_X);
                     const iz = Math.round(((vz + TERRAIN_DEPTH / 2) / TERRAIN_DEPTH) * TERRAIN_SEGMENTS_Z);
                     heightData[getGridIndex(ix, iz)] = newY;
@@ -918,18 +1134,59 @@
             terrainGeometry.computeVertexNormals();
             terrainGeometry.attributes.position.needsUpdate = true;
 
+            const particleCount = isNuke ? 130 : (isGas ? 75 : 50);
+            for (let i = 0; i < particleCount; i++) {
+                const pAngle = Math.random() * Math.PI * 2;
+                const pElev = Math.random() * Math.PI * 0.5;
+                const pSpeed = Math.random() * (isNuke ? 24 : 14) + 2;
+
+                let color = isGas ? 0x84cc16 : (isNuke ? 0xef4444 : 0xf97316);
+                if (Math.random() > 0.6) color = 0xfacc15;
+                if (Math.random() > 0.85) color = 0x38bdf8;
+
+                createParticle3D(
+                    x, y, z,
+                    Math.cos(pAngle) * Math.cos(pElev) * pSpeed,
+                    Math.sin(pElev) * pSpeed + (isGas ? 1 : 3),
+                    Math.sin(pAngle) * Math.cos(pElev) * pSpeed,
+                    color,
+                    Math.random() * (isNuke ? 3.2 : 2.0) + 0.8,
+                    isGas ? 2.5 : 1.2
+                );
+            }
+
             [1, 2].forEach(pid => {
                 const p = players[pid];
                 const dist = Math.hypot(p.x - x, p.z - z);
                 if (dist < radius + 8) {
                     const factor = Math.max(0.15, 1 - (dist / (radius + 8)));
-                    p.hp = Math.max(0, p.hp - Math.round(wpn.damage * factor));
+                    const dmg = Math.round(wpn.damage * factor);
+                    p.hp = Math.max(0, p.hp - dmg);
                 }
             });
 
             updateTankPositions();
             updateHealthUI();
             checkGameOver();
+        }
+
+        function createParticle3D(x, y, z, vx, vy, vz, color, size, life) {
+            const geo = new THREE.SphereGeometry(size, 8, 8);
+            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.95 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            scene.add(mesh);
+
+            particles3D.push({
+                mesh: mesh,
+                vx: vx, vy: vy, vz: vz,
+                life: life, maxLife: life
+            });
+        }
+
+        let cameraShakeIntensity = 0;
+        function triggerCameraShake(intensity) {
+            cameraShakeIntensity = intensity;
         }
 
         function updateHealthUI() {
@@ -945,67 +1202,151 @@
                 const modal = document.getElementById('victoryModal');
                 const text = document.getElementById('winnerText');
                 const icon = document.getElementById('winnerTextIcon');
+                document.getElementById('statRounds').innerText = totalRounds;
 
                 if (players[1].hp <= 0 && players[2].hp <= 0) {
-                    text.innerText = "พินาศทั้งคู่! (เสมอ)"; icon.innerText = "💀";
+                    text.innerText = "พินาศทั้งคู่! (เสมอ)";
+                    icon.innerText = "💀";
                 } else if (players[1].hp <= 0) {
-                    text.innerText = "P2 แมวแดง ชนะ!"; text.className = "text-3xl font-black text-red-500 mb-2 glow-text-red"; icon.innerText = "😼🎖️";
+                    text.innerText = "P2 จักรวรรดิแมวแดง ชนะ!";
+                    text.className = "text-3xl font-black text-red-500 mb-2 uppercase tracking-wide glow-text-red";
+                    icon.innerText = "😼🎖️";
                 } else {
-                    text.innerText = "P1 แมวเขียว ชนะ!"; text.className = "text-3xl font-black text-lime-400 mb-2 glow-text-green"; icon.innerText = "🪖🎖️";
+                    text.innerText = "P1 พันธมิตรแมวเขียว ชนะ!";
+                    text.className = "text-3xl font-black text-lime-400 mb-2 uppercase tracking-wide glow-text-green";
+                    icon.innerText = "🪖🎖️";
                 }
                 setTimeout(() => modal.classList.remove('hidden'), 1200);
             }
         }
 
-        function nextTurn() {
-            totalRounds++;
-            currentTurn = currentTurn === 1 ? 2 : 1;
-            randomizeWind();
-            updateTurnUI();
+        function resetGame() {
+            if (!roomRef) return;
+
+            const initialWind = (Math.random() * 8 - 4);
+            roomRef.update({
+                p1Hp: 100, p2Hp: 100,
+                p1Angle: 45, p1Power: 100, p1Wpn: 'standard',
+                p2Angle: 135, p2Power: 100, p2Wpn: 'standard',
+                currentTurn: 1,
+                totalRounds: 0,
+                wind: initialWind,
+                lastFire: null
+            });
+
+            isGameOver = false;
             isProjectilesActive = false;
-        }
 
-        function resetGame(broadcast = true) {
-            if (broadcast) sendNetworkData({ type: 'RESET' });
+            active3DProjectiles.forEach(p => scene.remove(p.mesh));
+            particles3D.forEach(p => scene.remove(p.mesh));
+            active3DProjectiles = [];
+            particles3D = [];
 
-            players[1].hp = 100; players[2].hp = 100;
-            players[1].angle = 45; players[2].angle = 135;
-            players[1].power = 100; players[2].power = 100;
-            players[1].selectedWeapon = 'standard'; players[2].selectedWeapon = 'standard';
-
-            currentTurn = 1; isGameOver = false; isProjectilesActive = false;
-            updateHealthUI();
             document.getElementById('victoryModal').classList.add('hidden');
 
-            scene.remove(terrainMesh); buildTerrain(); updateTankPositions();
-            randomizeWind(); updateTurnUI();
+            scene.remove(terrainMesh);
+            buildTerrain();
+            updateTankPositions();
         }
 
         const clock = new THREE.Clock();
 
         function animate() {
             requestAnimationFrame(animate);
+
             const delta = clock.getDelta();
 
+            searchLights.forEach(sl => {
+                sl.time += sl.speed;
+                sl.target.position.x = sl.baseX + Math.sin(sl.time) * 45;
+                sl.target.position.z = Math.cos(sl.time) * 35;
+            });
+
+            if (cameraShakeIntensity > 0) {
+                camera.position.x = (Math.random() - 0.5) * cameraShakeIntensity;
+                camera.position.y = 55 + (Math.random() - 0.5) * cameraShakeIntensity;
+                cameraShakeIntensity *= 0.9;
+                if (cameraShakeIntensity < 0.05) cameraShakeIntensity = 0;
+            } else {
+                camera.position.set(0, 55, 125);
+            }
+
+            // Projectile Physics
             for (let i = active3DProjectiles.length - 1; i >= 0; i--) {
                 const proj = active3DProjectiles[i];
-                proj.mesh.position.x += proj.vx * delta;
-                proj.mesh.position.y += proj.vy * delta;
-                proj.mesh.position.z += proj.vz * delta;
 
-                proj.vy -= 9.8 * delta * 4.5;
-                proj.vx += wind * 0.015 * delta;
+                const currentSpeed = Math.hypot(proj.vx, proj.vy, proj.vz);
+                const subSteps = Math.max(1, Math.ceil(currentSpeed * delta / 2.0));
+                const subDelta = delta / subSteps;
 
-                const groundY = getTerrainHeight(proj.mesh.position.x, proj.mesh.position.z);
-                if (proj.mesh.position.y <= groundY || proj.mesh.position.x < -300 || proj.mesh.position.x > 300) {
-                    trigger3DExplosion(proj.mesh.position.x, proj.mesh.position.y, proj.mesh.position.z, proj.data);
-                    scene.remove(proj.mesh);
-                    active3DProjectiles.splice(i, 1);
+                let exploded = false;
+
+                for (let s = 0; s < subSteps; s++) {
+                    proj.mesh.position.x += proj.vx * subDelta;
+                    proj.mesh.position.y += proj.vy * subDelta;
+                    proj.mesh.position.z += proj.vz * subDelta;
+
+                    proj.vy -= 9.8 * subDelta * 4.5;
+                    proj.vx += wind * 0.015 * subDelta;
+
+                    if (Math.random() > 0.4) {
+                        createParticle3D(
+                            proj.mesh.position.x, proj.mesh.position.y, proj.mesh.position.z,
+                            (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5,
+                            0xffffff, Math.random() * 0.7 + 0.3, 0.5
+                        );
+                    }
+
+                    if (proj.mesh.position.x < -1000 || proj.mesh.position.x > 1000 || proj.mesh.position.y < -100) {
+                        scene.remove(proj.mesh);
+                        active3DProjectiles.splice(i, 1);
+                        exploded = true;
+                        break;
+                    }
+
+                    const groundY = getTerrainHeight(proj.mesh.position.x, proj.mesh.position.z);
+                    if (proj.mesh.position.y <= groundY) {
+                        trigger3DExplosion(proj.mesh.position.x, proj.mesh.position.y, proj.mesh.position.z, proj.data);
+                        scene.remove(proj.mesh);
+                        active3DProjectiles.splice(i, 1);
+                        exploded = true;
+                        break;
+                    }
+                }
+
+                if (exploded) continue;
+            }
+
+            // Check End of Turn
+            if (isProjectilesActive && active3DProjectiles.length === 0 && particles3D.length < 5) {
+                isProjectilesActive = false;
+                if (!isGameOver && myRole === currentTurn && roomRef) {
+                    const nextTurnPlayer = currentTurn === 1 ? 2 : 1;
+                    const newWind = (Math.random() * 8 - 4);
+                    roomRef.update({
+                        p1Hp: players[1].hp,
+                        p2Hp: players[2].hp,
+                        currentTurn: nextTurnPlayer,
+                        wind: newWind,
+                        totalRounds: totalRounds + 1
+                    });
                 }
             }
 
-            if (isProjectilesActive && active3DProjectiles.length === 0) {
-                if (!isGameOver) nextTurn();
+            // Update Particles
+            for (let i = particles3D.length - 1; i >= 0; i--) {
+                const pt = particles3D[i];
+                pt.mesh.position.x += pt.vx * delta;
+                pt.mesh.position.y += pt.vy * delta;
+                pt.mesh.position.z += pt.vz * delta;
+
+                pt.life -= delta;
+                pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+
+                if (pt.life <= 0) {
+                    scene.remove(pt.mesh);
+                    particles3D.splice(i, 1);
+                }
             }
 
             renderer.render(scene, camera);
@@ -1017,9 +1358,25 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         }
 
+        // Keyboard Controls Shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (isProjectilesActive || isGameOver || myRole !== currentTurn) return;
+            const pid = currentTurn;
+            switch (e.key) {
+                case 'ArrowLeft': adjustAim(pid, 'angle', 1); break;
+                case 'ArrowRight': adjustAim(pid, 'angle', -1); break;
+                case 'ArrowUp': adjustAim(pid, 'power', 25); break;
+                case 'ArrowDown': adjustAim(pid, 'power', -25); break;
+                case ' ': fireCannon(pid); break;
+                case '1': selectWeapon(pid, 'standard'); break;
+                case '2': selectWeapon(pid, 'gas'); break;
+                case '3': selectWeapon(pid, 'cluster'); break;
+                case '4': selectWeapon(pid, 'nuke'); break;
+            }
+        });
+
         window.onload = function() {
             init3D();
-            randomizeWind();
             animate();
         };
     </script>
