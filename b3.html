@@ -174,7 +174,7 @@
 
             <div class="mb-5 text-left">
                 <label class="block text-xs font-bold text-cyan-300 mb-1.5">รหัสห้อง (Room ID):</label>
-                <input type="text" id="roomIdInput" value="cat99" class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-center text-xl font-black text-yellow-300 focus:outline-none focus:border-cyan-400 transition-colors uppercase tracking-wider">
+                <input type="text" id="roomIdInput" value="CAT99" class="w-full bg-slate-800 border-2 border-slate-600 rounded-xl px-4 py-2.5 text-center text-xl font-black text-yellow-300 focus:outline-none focus:border-cyan-400 transition-colors uppercase tracking-wider">
             </div>
 
             <div class="grid grid-cols-2 gap-3 mb-4">
@@ -251,7 +251,7 @@
     <!-- Center Toast Alerts -->
     <div class="absolute inset-0 flex justify-center items-center pointer-events-none z-20">
         <div id="statusToast" class="bg-slate-900/95 text-yellow-300 px-6 py-2 rounded-lg border-2 border-yellow-400 text-base sm:text-xl font-bold shadow-[0_0_20px_rgba(234,179,8,0.7)] transform scale-90 opacity-0 transition-all duration-300">
-            สนามรบสว่างสดใส พร้อมแรงยิงระดับ 1000%!
+            พร้อมรบออนไลน์!
         </div>
     </div>
 
@@ -516,6 +516,14 @@
         let particles3D = [];
         let searchLights = [];
 
+        // Helper function: Generate random tank spawn X-coordinates
+        function getRandomPositions() {
+            return {
+                p1X: Math.floor(-90 + Math.random() * 60), // Random between -90 and -30
+                p2X: Math.floor(30 + Math.random() * 60)   // Random between 30 and 90
+            };
+        }
+
         // ==================== LOBBY & FIRESTORE REALTIME SYNC ====================
         async function createRoom() {
             const inputId = document.getElementById('roomIdInput').value.trim().toUpperCase();
@@ -527,12 +535,15 @@
             document.getElementById('lobbyStatus').innerText = 'กำลังสร้างห้อง...';
 
             const initialWind = (Math.random() * 8 - 4);
+            const spawns = getRandomPositions();
+
             const initialData = {
                 p1Connected: true,
                 p2Connected: false,
                 currentTurn: 1,
                 wind: initialWind,
                 p1Hp: 100, p2Hp: 100,
+                p1X: spawns.p1X, p2X: spawns.p2X,
                 p1Angle: 45, p1Power: 100, p1Wpn: 'standard',
                 p2Angle: 135, p2Power: 100, p2Wpn: 'standard',
                 lastFire: null,
@@ -585,12 +596,21 @@
 
                 document.getElementById('roomModal').classList.add('hidden');
 
-                // Sync HP, Turn, Wind
+                // Sync HP, Turn, Wind, TotalRounds
                 players[1].hp = data.p1Hp;
                 players[2].hp = data.p2Hp;
                 currentTurn = data.currentTurn;
                 wind = data.wind;
                 totalRounds = data.totalRounds || 0;
+
+                // Sync Randomized Tank Spawn Positions
+                if (data.p1X !== undefined && data.p2X !== undefined) {
+                    if (players[1].x !== data.p1X || players[2].x !== data.p2X) {
+                        players[1].x = data.p1X;
+                        players[2].x = data.p2X;
+                        updateTankPositions();
+                    }
+                }
 
                 // Sync opponent inputs
                 if (myRole !== 1) {
@@ -876,6 +896,7 @@
         function updateTankPositions() {
             [1, 2].forEach(pid => {
                 const p = players[pid];
+                if (!p.mesh) return;
                 p.y = getTerrainHeight(p.x, p.z);
                 p.mesh.position.set(p.x, p.y, p.z);
                 p.mesh.rotation.y = pid === 1 ? Math.PI / 2 : -Math.PI / 2;
@@ -890,13 +911,13 @@
         function updateAimVisuals() {
             [1, 2].forEach(pid => {
                 const p = players[pid];
-                if (!p.barrelMesh) return;
+                if (!p.barrelMesh || !p.mesh) return;
 
                 const rad = (p.angle * Math.PI) / 180;
                 p.barrelMesh.rotation.x = -Math.sin(rad) * 0.8;
 
                 const aimLine = p.mesh.userData.aimLine;
-                if (currentTurn === pid && !isProjectilesActive && !isGameOver) {
+                if (aimLine && currentTurn === pid && !isProjectilesActive && !isGameOver) {
                     aimLine.visible = true;
 
                     const points = [];
@@ -926,7 +947,7 @@
 
                     aimLine.geometry.setFromPoints(points);
                     aimLine.computeLineDistances();
-                } else {
+                } else if (aimLine) {
                     aimLine.visible = false;
                 }
             });
@@ -979,11 +1000,11 @@
             // Lock panels based on Role & Current Turn
             if (myRole === 1) {
                 p2Panel.classList.add('disabled-panel');
-                if (isMyTurn) p1Panel.classList.remove('disabled-panel');
+                if (isMyTurn && !isProjectilesActive) p1Panel.classList.remove('disabled-panel');
                 else p1Panel.classList.add('disabled-panel');
             } else if (myRole === 2) {
                 p1Panel.classList.add('disabled-panel');
-                if (isMyTurn) p2Panel.classList.remove('disabled-panel');
+                if (isMyTurn && !isProjectilesActive) p2Panel.classList.remove('disabled-panel');
                 else p2Panel.classList.add('disabled-panel');
             }
 
@@ -1021,6 +1042,10 @@
         function fireCannon(pid) {
             if (isProjectilesActive || isGameOver || pid !== currentTurn || pid !== myRole) return;
 
+            // Immediately lock local turn to prevent double clicks
+            isProjectilesActive = true;
+            updateTurnUI();
+
             roomRef.update({
                 lastFire: {
                     pid: pid,
@@ -1043,6 +1068,7 @@
 
             sfx.playShoot();
             isProjectilesActive = true;
+            updateTurnUI();
 
             const wpn = WEAPONS[p.selectedWeapon];
             const rad = (p.angle * Math.PI) / 180;
@@ -1224,8 +1250,11 @@
             if (!roomRef) return;
 
             const initialWind = (Math.random() * 8 - 4);
+            const spawns = getRandomPositions();
+
             roomRef.update({
                 p1Hp: 100, p2Hp: 100,
+                p1X: spawns.p1X, p2X: spawns.p2X,
                 p1Angle: 45, p1Power: 100, p1Wpn: 'standard',
                 p2Angle: 135, p2Power: 100, p2Wpn: 'standard',
                 currentTurn: 1,
@@ -1317,8 +1346,8 @@
                 if (exploded) continue;
             }
 
-            // Check End of Turn
-            if (isProjectilesActive && active3DProjectiles.length === 0 && particles3D.length < 5) {
+            // Check End of Turn (Triggers turn change as soon as active projectiles reach 0)
+            if (isProjectilesActive && active3DProjectiles.length === 0) {
                 isProjectilesActive = false;
                 if (!isGameOver && myRole === currentTurn && roomRef) {
                     const nextTurnPlayer = currentTurn === 1 ? 2 : 1;
@@ -1333,7 +1362,7 @@
                 }
             }
 
-            // Update Particles
+            // Update Particles (Visuals only, no longer blocks turn transition)
             for (let i = particles3D.length - 1; i >= 0; i--) {
                 const pt = particles3D[i];
                 pt.mesh.position.x += pt.vx * delta;
