@@ -1,0 +1,1014 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>สงครามแมวเหมียวรถถัง (Cat Tank War)</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            font-family: 'Kanit', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0c0f0a; /* Dark olive background */
+            color: #ffffff;
+        }
+
+        /* Fullscreen Canvas */
+        #gameCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            object-fit: cover;
+            z-index: 0;
+        }
+
+        /* Vignette Effect for War Theme */
+        .vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0) 40%, rgba(0,0,0,0.8) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Glassmorphism War-themed UI Panels */
+        .ui-panel {
+            background: rgba(20, 24, 18, 0.85);
+            backdrop-filter: blur(8px);
+            border: 2px solid rgba(85, 107, 47, 0.6);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.8), inset 0 0 15px rgba(85, 107, 47, 0.3);
+            z-index: 10;
+        }
+
+        /* Neon / Glowing elements */
+        .glow-text-green { text-shadow: 0 0 8px #84cc16, 0 0 15px #4d7c0f; }
+        .glow-text-red { text-shadow: 0 0 8px #ef4444, 0 0 15px #991b1b; }
+        .glow-text-orange { text-shadow: 0 0 10px #f97316; }
+
+        /* Custom Range Sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 20px;
+            width: 20px;
+            border-radius: 50%;
+            background: #facc15;
+            box-shadow: 0 0 10px #eab308;
+            cursor: pointer;
+            margin-top: -6px;
+            border: 2px solid #fff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #292524;
+            border-radius: 4px;
+            border: 1px solid #44403c;
+        }
+
+        /* Fire Button Animation */
+        @keyframes fire-pulse {
+            0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(239, 68, 68, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+        }
+        .btn-fire {
+            background: linear-gradient(135deg, #b91c1c 0%, #7f1d1d 100%);
+            border: 2px solid #f87171;
+            animation: fire-pulse 2s infinite;
+            text-shadow: 1px 1px 2px black;
+        }
+        .btn-fire:active { transform: scale(0.95); }
+
+        /* Weapon Selectors */
+        .weapon-btn {
+            background: linear-gradient(to bottom, #292524, #1c1917);
+            border: 1px solid #44403c;
+            transition: all 0.2s ease;
+        }
+        .weapon-btn.active {
+            background: linear-gradient(to bottom, #4d7c0f, #3f6212);
+            border-color: #a3e635;
+            box-shadow: 0 0 10px rgba(163, 230, 53, 0.5);
+            transform: translateY(-2px);
+        }
+
+        /* Danger Stripes */
+        .danger-stripes {
+            background: repeating-linear-gradient(
+                45deg,
+                #1c1917,
+                #1c1917 10px,
+                #292524 10px,
+                #292524 20px
+            );
+        }
+    </style>
+</head>
+<body class="relative">
+
+    <canvas id="gameCanvas"></canvas>
+    <div class="vignette"></div>
+
+    <div class="absolute top-0 w-full p-2 sm:p-4 flex justify-between items-start pointer-events-none z-10 gap-2">
+        
+        <!-- P1 Stats (Left / Green Army) -->
+        <div class="ui-panel rounded-xl flex items-center p-2 w-1/3 sm:w-64 max-w-[180px] sm:max-w-xs border-lime-600/50">
+            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-lime-700 border-2 border-lime-400 flex items-center justify-center text-xl sm:text-2xl shadow-[0_0_10px_rgba(132,204,22,0.6)]">
+                🪖
+            </div>
+            <div class="ml-2 sm:ml-3 flex-1">
+                <div class="text-[10px] sm:text-xs font-bold text-lime-400 uppercase tracking-wider">พันธมิตรแมวเขียว</div>
+                <div class="flex justify-between items-center mb-1">
+                    <span id="p1HpText" class="text-xs sm:text-sm font-black text-white glow-text-green">100 HP</span>
+                </div>
+                <div class="w-full bg-black/60 h-2.5 sm:h-3 rounded border border-gray-700">
+                    <div id="p1HpBar" class="bg-gradient-to-r from-lime-600 to-lime-400 h-full rounded transition-all duration-300" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Status Board (Wind & Turn) -->
+        <div class="ui-panel rounded-xl px-3 sm:px-6 py-2 flex flex-col items-center border-yellow-600/50 danger-stripes shadow-2xl">
+            <h1 class="text-sm sm:text-xl font-black text-yellow-500 uppercase tracking-widest text-center glow-text-orange" style="text-shadow: 2px 2px 0 #000;">สงครามแมวรถถัง</h1>
+            
+            <div class="flex items-center gap-4 mt-1 sm:mt-2 bg-black/50 px-3 py-1 rounded-md border border-gray-600">
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-wind text-gray-400 text-xs"></i>
+                    <i id="windIcon" class="fa-solid fa-arrow-right text-cyan-400 text-sm"></i>
+                    <span id="windVal" class="text-xs sm:text-sm font-bold text-cyan-300 w-6 text-center">0.0</span>
+                </div>
+                <div class="w-px h-4 bg-gray-600"></div>
+                <div id="turnBadge" class="text-xs sm:text-sm font-bold text-lime-400 glow-text-green">
+                    <i class="fa-solid fa-crosshairs animate-spin-slow mr-1"></i> ตาของ: สีเขียว
+                </div>
+            </div>
+        </div>
+
+        <!-- P2 Stats (Right / Red Army) -->
+        <div class="ui-panel rounded-xl flex items-center p-2 w-1/3 sm:w-64 max-w-[180px] sm:max-w-xs flex-row-reverse border-red-600/50">
+            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-red-800 border-2 border-red-500 flex items-center justify-center text-xl sm:text-2xl shadow-[0_0_10px_rgba(239,68,68,0.6)]">
+                😼
+            </div>
+            <div class="mr-2 sm:mr-3 flex-1 text-right">
+                <div class="text-[10px] sm:text-xs font-bold text-red-400 uppercase tracking-wider">จักรวรรดิแมวแดง</div>
+                <div class="flex justify-between items-center flex-row-reverse mb-1">
+                    <span id="p2HpText" class="text-xs sm:text-sm font-black text-white glow-text-red">100 HP</span>
+                </div>
+                <div class="w-full bg-black/60 h-2.5 sm:h-3 rounded border border-gray-700 flex justify-end">
+                    <div id="p2HpBar" class="bg-gradient-to-l from-red-600 to-red-400 h-full rounded transition-all duration-300" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="absolute inset-0 flex justify-center items-center pointer-events-none z-20">
+        <div id="statusToast" class="bg-black/80 text-yellow-400 px-6 py-2 rounded-lg border-2 border-yellow-500/50 text-lg font-bold shadow-[0_0_15px_rgba(234,179,8,0.5)] transform scale-90 opacity-0 transition-all duration-300">
+            ระบบพร้อมรบ!
+        </div>
+    </div>
+
+    <div class="absolute bottom-0 w-full p-2 sm:p-4 z-10 pointer-events-none">
+        <div class="ui-panel max-w-5xl mx-auto rounded-t-2xl sm:rounded-2xl p-3 sm:p-4 pointer-events-auto flex flex-col md:flex-row gap-4 border-b-0 sm:border-b-2">
+            
+            <!-- Weapons Panel -->
+            <div class="flex-1">
+                <div class="text-xs text-gray-400 font-bold mb-1.5 uppercase flex justify-between">
+                    <span><i class="fa-solid fa-boxes-stacked mr-1"></i> คลังแสง</span>
+                    <span id="activePlayerText" class="text-lime-400">P1 อาวุธพร้อม</span>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button onclick="selectWeapon('standard')" id="wpn-standard" class="weapon-btn active rounded-lg p-2 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl drop-shadow-md">💣</span>
+                        <span class="text-[10px] sm:text-xs font-bold mt-1 text-gray-300">ระเบิดมือ</span>
+                    </button>
+                    <button onclick="selectWeapon('gas')" id="wpn-gas" class="weapon-btn rounded-lg p-2 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl drop-shadow-md">☣️</span>
+                        <span class="text-[10px] sm:text-xs font-bold mt-1 text-gray-300">แก๊สพิษ</span>
+                    </button>
+                    <button onclick="selectWeapon('cluster')" id="wpn-cluster" class="weapon-btn rounded-lg p-2 flex flex-col items-center">
+                        <span class="text-xl sm:text-2xl drop-shadow-md">🚀</span>
+                        <span class="text-[10px] sm:text-xs font-bold mt-1 text-gray-300">มิสไซล์</span>
+                    </button>
+                    <button onclick="selectWeapon('nuke')" id="wpn-nuke" class="weapon-btn rounded-lg p-2 flex flex-col items-center border-red-900/50">
+                        <span class="text-xl sm:text-2xl drop-shadow-md animate-pulse">☢️</span>
+                        <span class="text-[10px] sm:text-xs font-bold mt-1 text-red-400">นิวเคลียร์</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Targeting Sliders -->
+            <div class="flex-1 bg-black/40 p-3 rounded-xl border border-gray-700/50 flex flex-col justify-center gap-3">
+                <!-- Angle -->
+                <div class="flex items-center gap-3">
+                    <div class="w-16 text-xs sm:text-sm font-bold text-gray-300">มุมเงย: <span id="angleVal" class="text-yellow-400">45</span>°</div>
+                    <button onclick="adjustAim('angle', -1)" class="w-8 h-8 bg-gray-800 hover:bg-gray-700 rounded text-white font-bold active:scale-90 border border-gray-600">-</button>
+                    <input type="range" id="angleSlider" min="0" max="180" value="45" class="flex-1">
+                    <button onclick="adjustAim('angle', 1)" class="w-8 h-8 bg-gray-800 hover:bg-gray-700 rounded text-white font-bold active:scale-90 border border-gray-600">+</button>
+                </div>
+                <!-- Power -->
+                <div class="flex items-center gap-3">
+                    <div class="w-16 text-xs sm:text-sm font-bold text-gray-300">ดินปืน: <span id="powerVal" class="text-orange-400">65</span>%</div>
+                    <button onclick="adjustAim('power', -2)" class="w-8 h-8 bg-gray-800 hover:bg-gray-700 rounded text-white font-bold active:scale-90 border border-gray-600">-</button>
+                    <input type="range" id="powerSlider" min="10" max="100" value="65" class="flex-1">
+                    <button onclick="adjustAim('power', 2)" class="w-8 h-8 bg-gray-800 hover:bg-gray-700 rounded text-white font-bold active:scale-90 border border-gray-600">+</button>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex gap-2 items-stretch md:w-48">
+                <button id="fireBtn" onclick="fireCannon()" class="btn-fire flex-1 rounded-xl text-white font-black text-xl sm:text-2xl shadow-xl flex flex-col items-center justify-center transition-transform">
+                    <i class="fa-solid fa-meteor mb-1"></i>
+                    ยิง!
+                </button>
+                <button onclick="toggleAudio()" class="w-12 sm:w-16 bg-gray-800 hover:bg-gray-700 rounded-xl border border-gray-600 flex items-center justify-center text-yellow-500 shadow-lg">
+                    <i class="fa-solid fa-volume-high text-xl audioIcon"></i>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="victoryModal" class="fixed inset-0 bg-black/90 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-stone-900 border-2 border-yellow-600 p-8 rounded-2xl max-w-md w-full text-center shadow-[0_0_50px_rgba(202,138,4,0.3)] relative overflow-hidden">
+            <!-- War decorations -->
+            <div class="absolute top-0 left-0 w-full h-2 danger-stripes"></div>
+            
+            <div id="winnerTextIcon" class="text-7xl mb-4 drop-shadow-[0_0_15px_rgba(255,255,255,0.5)]">🎖️</div>
+            <h2 id="winnerText" class="text-3xl font-black text-yellow-500 mb-2 uppercase tracking-wide">ผู้ชนะคือ แมวเขียว!</h2>
+            <p class="text-gray-400 text-sm mb-6">สมรภูมินี้ตกเป็นของฝ่ายท่านแล้ว ท่านนายพล!</p>
+
+            <div class="bg-black/50 p-4 rounded-lg mb-6 border border-stone-700 text-left text-sm text-gray-300 space-y-2">
+                <div class="flex justify-between border-b border-stone-700 pb-1">
+                    <span>จำนวนเทิร์นทั้งหมด:</span><span id="statRounds" class="font-bold text-white">0</span>
+                </div>
+                <div class="flex justify-between pt-1">
+                    <span>ความเสียหายรุนแรงสุด:</span><span class="font-bold text-red-400">ระดับนิวเคลียร์</span>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="w-full bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black font-black text-xl py-3 rounded-lg shadow-xl active:scale-95 border-2 border-yellow-300">
+                <i class="fa-solid fa-rotate-right mr-2"></i> สั่งการรบใหม่
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Sound FX Engine (Synthesizer)
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            playShoot() {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(100, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(10, this.ctx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.5, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.5);
+            }
+            playExplode(isNuke = false) {
+                if (!this.enabled) return;
+                this.init();
+                if (!this.ctx) return;
+                const duration = isNuke ? 1.5 : 0.6;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(isNuke ? 600 : 1000, this.ctx.currentTime);
+                filter.frequency.linearRampToValueAtTime(20, this.ctx.currentTime + duration);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(isNuke ? 1.0 : 0.7, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.ctx.destination);
+                noise.start();
+            }
+        }
+        const sfx = new SoundFX();
+        function toggleAudio() {
+            sfx.enabled = !sfx.enabled;
+            document.querySelectorAll('.audioIcon').forEach(i => {
+                i.className = sfx.enabled ? "fa-solid fa-volume-high text-xl audioIcon" : "fa-solid fa-volume-xmark text-xl text-gray-500 audioIcon";
+            });
+        }
+
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        // Logical Resolution (Wide enough for massive maps, scales via CSS object-fit)
+        const GAME_WIDTH = 1920;
+        const GAME_HEIGHT = 1080;
+        canvas.width = GAME_WIDTH;
+        canvas.height = GAME_HEIGHT;
+
+        // Visual FX Variables
+        let screenShake = 0;
+        let searchLights = [];
+        
+        // Data Structures
+        const WEAPONS = {
+            standard: { name: 'ระเบิดมือ', damage: 25, radius: 55, speedMult: 1.0, color: '#facc15', emoji: '💣', type: 'single' },
+            gas:      { name: 'แก๊สพิษ', damage: 15, radius: 100, speedMult: 0.8, color: '#84cc16', emoji: '☣️', type: 'gas' },
+            cluster:  { name: 'มิสไซล์', damage: 15, radius: 40, speedMult: 1.2, color: '#38bdf8', emoji: '🚀', type: 'split' },
+            nuke:     { name: 'นิวเคลียร์', damage: 45, radius: 150, speedMult: 0.7, color: '#ef4444', emoji: '☢️', type: 'nuke' }
+        };
+
+        let terrainMap = new Float32Array(GAME_WIDTH);
+        let currentTurn = 1; 
+        let isProjectilesActive = false;
+        let activeProjectiles = [];
+        let particles = [];
+        let totalRounds = 0;
+        let isGameOver = false;
+        let wind = 0;
+
+        const players = {
+            1: {
+                id: 1, name: 'พันธมิตรแมวเขียว', color: '#4d7c0f', tankBody: '#3f6212',
+                x: GAME_WIDTH * 0.15, y: 0, hp: 100, angle: 45, power: 65, selectedWeapon: 'standard', face: '🪖'
+            },
+            2: {
+                id: 2, name: 'จักรวรรดิแมวแดง', color: '#991b1b', tankBody: '#7f1d1d',
+                x: GAME_WIDTH * 0.85, y: 0, hp: 100, angle: 135, power: 65, selectedWeapon: 'standard', face: '😼'
+            }
+        };
+
+        function initSearchlights() {
+            searchLights = [];
+            for(let i=0; i<4; i++) {
+                searchLights.push({
+                    x: Math.random() * GAME_WIDTH,
+                    angle: Math.PI/2,
+                    speed: (Math.random() - 0.5) * 0.01,
+                    width: Math.random() * 60 + 40
+                });
+            }
+        }
+
+        function generateTerrain() {
+            const baseHeight = GAME_HEIGHT * 0.75;
+            // More chaotic, trenched terrain
+            for (let x = 0; x < GAME_WIDTH; x++) {
+                let h = Math.sin(x * 0.002) * 100 
+                      + Math.cos(x * 0.005) * 50 
+                      + Math.sin(x * 0.015) * 20;
+                
+                // Add some random noise for rugged dirt
+                h += (Math.random() * 4 - 2);
+
+                terrainMap[x] = Math.min(GAME_HEIGHT - 50, Math.max(GAME_HEIGHT * 0.4, baseHeight + h));
+            }
+            // Spawn players safely
+            players[1].x = GAME_WIDTH * 0.15;
+            players[1].y = terrainMap[Math.floor(players[1].x)];
+            players[2].x = GAME_WIDTH * 0.85;
+            players[2].y = terrainMap[Math.floor(players[2].x)];
+        }
+
+        function randomizeWind() {
+            wind = (Math.random() * 8 - 4);
+            const windValEl = document.getElementById('windVal');
+            const windIcon = document.getElementById('windIcon');
+            windValEl.innerText = Math.abs(wind).toFixed(1);
+            windIcon.className = wind < 0 ? "fa-solid fa-arrow-left text-cyan-400 text-sm" : "fa-solid fa-arrow-right text-cyan-400 text-sm";
+        }
+
+        const angleSlider = document.getElementById('angleSlider');
+        const powerSlider = document.getElementById('powerSlider');
+        const angleVal = document.getElementById('angleVal');
+        const powerVal = document.getElementById('powerVal');
+
+        angleSlider.addEventListener('input', (e) => adjustAimRaw('angle', parseInt(e.target.value)));
+        powerSlider.addEventListener('input', (e) => adjustAimRaw('power', parseInt(e.target.value)));
+
+        function adjustAimRaw(type, value) {
+            if (isProjectilesActive) return;
+            players[currentTurn][type] = value;
+            if (type === 'angle') angleVal.innerText = value;
+            if (type === 'power') powerVal.innerText = value;
+        }
+
+        function adjustAim(type, delta) {
+            if (isProjectilesActive) return;
+            const p = players[currentTurn];
+            let newVal = p[type] + delta;
+            
+            if (type === 'angle') {
+                newVal = Math.max(0, Math.min(180, newVal));
+                angleSlider.value = newVal;
+                angleVal.innerText = newVal;
+            } else {
+                newVal = Math.max(10, Math.min(100, newVal));
+                powerSlider.value = newVal;
+                powerVal.innerText = newVal;
+            }
+            p[type] = newVal;
+        }
+
+        function selectWeapon(type) {
+            if (isProjectilesActive) return;
+            players[currentTurn].selectedWeapon = type;
+            
+            document.querySelectorAll('.weapon-btn').forEach(btn => btn.classList.remove('active'));
+            document.getElementById(`wpn-${type}`).classList.add('active');
+        }
+
+        function updateTurnUI() {
+            const p = players[currentTurn];
+            const isP1 = currentTurn === 1;
+            
+            // Update center badge
+            const badge = document.getElementById('turnBadge');
+            badge.className = `text-xs sm:text-sm font-bold ${isP1 ? 'text-lime-400 glow-text-green' : 'text-red-400 glow-text-red'}`;
+            badge.innerHTML = `<i class="fa-solid fa-crosshairs animate-spin-slow mr-1"></i> ตาของ: ${isP1 ? 'แมวเขียว' : 'แมวแดง'}`;
+
+            // Update weapons label
+            const label = document.getElementById('activePlayerText');
+            label.className = `font-bold ${isP1 ? 'text-lime-400' : 'text-red-400'}`;
+            label.innerText = `${isP1 ? 'P1' : 'P2'} อาวุธพร้อม`;
+
+            // Sync Sliders to current player's last setting
+            angleSlider.value = p.angle;
+            angleVal.innerText = p.angle;
+            powerSlider.value = p.power;
+            powerVal.innerText = p.power;
+            
+            selectWeapon(p.selectedWeapon);
+            showToast(`เริ่มตาของ ${p.name}!`);
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('statusToast');
+            toast.innerText = msg;
+            toast.classList.remove('scale-90', 'opacity-0');
+            toast.classList.add('scale-100', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('scale-100', 'opacity-100');
+                toast.classList.add('scale-90', 'opacity-0');
+            }, 2000);
+        }
+
+        function fireCannon() {
+            if (isProjectilesActive || isGameOver) return;
+            sfx.playShoot();
+            isProjectilesActive = true;
+            
+            const btn = document.getElementById('fireBtn');
+            btn.disabled = true;
+            btn.classList.add('opacity-50', 'grayscale');
+
+            const p = players[currentTurn];
+            const wpn = WEAPONS[p.selectedWeapon];
+            
+            // Cannon calculations (Tank barrel is longer)
+            const barrelLen = 60;
+            const angleRad = (p.angle * Math.PI) / 180;
+            
+            // Ensure angle originates correctly based on player facing conceptually
+            const dirX = Math.cos(angleRad);
+            const dirY = -Math.sin(angleRad);
+
+            const startX = p.x + dirX * barrelLen;
+            const startY = (p.y - 25) + dirY * barrelLen;
+
+            const baseSpeed = p.power * 0.35 * wpn.speedMult;
+
+            // Generate particles at muzzle
+            for(let i=0; i<10; i++) {
+                particles.push({
+                    x: startX, y: startY,
+                    vx: dirX * (Math.random()*5+2) + (Math.random()-0.5)*2,
+                    vy: dirY * (Math.random()*5+2) + (Math.random()-0.5)*2,
+                    life: 0.8, color: '#facc15', size: Math.random()*5+2
+                });
+            }
+
+            if (wpn.type === 'split') {
+                [-0.15, 0, 0.15].forEach(offset => {
+                    const finalAngle = angleRad + offset;
+                    activeProjectiles.push({
+                        x: startX, y: startY,
+                        vx: Math.cos(finalAngle) * baseSpeed,
+                        vy: -Math.sin(finalAngle) * baseSpeed,
+                        data: wpn
+                    });
+                });
+            } else {
+                activeProjectiles.push({
+                    x: startX, y: startY,
+                    vx: dirX * baseSpeed, vy: dirY * baseSpeed,
+                    data: wpn
+                });
+            }
+        }
+
+        function triggerExplosion(x, y, wpnData) {
+            const isNuke = wpnData.type === 'nuke';
+            const isGas = wpnData.type === 'gas';
+            
+            sfx.playExplode(isNuke);
+            screenShake = isNuke ? 40 : 15;
+
+            const radius = wpnData.radius;
+            const rSq = radius * radius;
+            const startX = Math.max(0, Math.floor(x - radius));
+            const endX = Math.min(GAME_WIDTH - 1, Math.ceil(x + radius));
+
+            // Terrain Deformation
+            for (let ix = startX; ix <= endX; ix++) {
+                const dx = ix - x;
+                const dyMax = Math.sqrt(Math.max(0, rSq - dx * dx));
+                const craterBottom = y + dyMax;
+                if (craterBottom > terrainMap[ix]) {
+                    terrainMap[ix] = Math.min(GAME_HEIGHT, Math.max(terrainMap[ix], craterBottom));
+                }
+            }
+
+            // Explosion Particles
+            const particleCount = isNuke ? 100 : (isGas ? 60 : 40);
+            for (let i = 0; i < particleCount; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const speed = Math.random() * (isNuke ? 15 : 8);
+                let pColor = ['#ef4444', '#f97316', '#facc15', '#1c1917'][Math.floor(Math.random()*4)];
+                if (isGas) pColor = ['#84cc16', '#4d7c0f', '#22c55e'][Math.floor(Math.random()*3)];
+                if (isNuke) pColor = ['#ffffff', '#ef4444', '#b91c1c', '#000000'][Math.floor(Math.random()*4)];
+
+                particles.push({
+                    x: x, y: y,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed - (isGas ? 2 : 1),
+                    life: isGas ? 2.0 : 1.2,
+                    color: pColor,
+                    size: Math.random() * (isNuke ? 12 : 6) + 3
+                });
+            }
+
+            // Damage Evaluation
+            [1, 2].forEach(pid => {
+                const p = players[pid];
+                const dist = Math.hypot(p.x - x, (p.y - 20) - y);
+                
+                // Effective hit radius slightly larger than visual crater
+                if (dist < radius + 40) {
+                    const hitFactor = Math.max(0.1, 1 - (dist / (radius + 40)));
+                    const dmg = Math.round(wpnData.damage * hitFactor);
+                    p.hp = Math.max(0, p.hp - dmg);
+                    
+                    particles.push({
+                        x: p.x, y: p.y - 60,
+                        vx: (Math.random()-0.5)*2, vy: -3,
+                        life: 1.5, text: `-${dmg}`, color: '#ef4444', isText: true
+                    });
+                }
+            });
+
+            // Adjust player positions to new ground level
+            [1, 2].forEach(pid => {
+                const pxInt = Math.min(GAME_WIDTH-1, Math.max(0, Math.floor(players[pid].x)));
+                players[pid].y = terrainMap[pxInt];
+            });
+
+            updateHealthUI();
+            checkGameOver();
+        }
+
+        function updateHealthUI() {
+            document.getElementById('p1HpBar').style.width = `${players[1].hp}%`;
+            document.getElementById('p1HpText').innerText = `${players[1].hp} HP`;
+            document.getElementById('p2HpBar').style.width = `${players[2].hp}%`;
+            document.getElementById('p2HpText').innerText = `${players[2].hp} HP`;
+        }
+
+        function checkGameOver() {
+            if (players[1].hp <= 0 || players[2].hp <= 0) {
+                isGameOver = true;
+                const modal = document.getElementById('victoryModal');
+                const text = document.getElementById('winnerText');
+                const icon = document.getElementById('winnerTextIcon');
+                document.getElementById('statRounds').innerText = totalRounds;
+
+                if (players[1].hp <= 0 && players[2].hp <= 0) {
+                    text.innerText = "พินาศทั้งคู่! (เสมอ)";
+                    icon.innerText = "💀";
+                } else if (players[1].hp <= 0) {
+                    text.innerText = "จักรวรรดิแมวแดง ชนะ!";
+                    text.className = "text-3xl font-black text-red-500 mb-2 uppercase tracking-wide glow-text-red";
+                    icon.innerText = "😼🎖️";
+                } else {
+                    text.innerText = "พันธมิตรแมวเขียว ชนะ!";
+                    text.className = "text-3xl font-black text-lime-500 mb-2 uppercase tracking-wide glow-text-green";
+                    icon.innerText = "🪖🎖️";
+                }
+                setTimeout(() => modal.classList.remove('hidden'), 1500);
+            }
+        }
+
+        function nextTurn() {
+            totalRounds++;
+            const btn = document.getElementById('fireBtn');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'grayscale');
+
+            currentTurn = currentTurn === 1 ? 2 : 1;
+            randomizeWind();
+            updateTurnUI();
+            isProjectilesActive = false;
+            
+            // Set default aiming for new turn to point towards enemy loosely
+            if(totalRounds <= 1) { // Only force on first rounds
+                players[1].angle = 45;
+                players[2].angle = 135;
+            }
+        }
+
+        function resetGame() {
+            players[1].hp = 100; players[2].hp = 100;
+            players[1].angle = 45; players[2].angle = 135;
+            players[1].power = 65; players[2].power = 65;
+            players[1].selectedWeapon = 'standard'; players[2].selectedWeapon = 'standard';
+            currentTurn = 1;
+            totalRounds = 0;
+            isGameOver = false;
+            activeProjectiles = [];
+            particles = [];
+            screenShake = 0;
+
+            updateHealthUI();
+            document.getElementById('victoryModal').classList.add('hidden');
+            
+            const btn = document.getElementById('fireBtn');
+            btn.disabled = false;
+            btn.classList.remove('opacity-50', 'grayscale');
+
+            generateTerrain();
+            randomizeWind();
+            updateTurnUI();
+        }
+
+        function drawEnvironment() {
+            // Dark War Sky Gradient
+            const skyGrad = ctx.createLinearGradient(0, 0, 0, GAME_HEIGHT);
+            skyGrad.addColorStop(0, '#0a0a0a');     // Deep black
+            skyGrad.addColorStop(0.4, '#1c1917');   // Dark gray
+            skyGrad.addColorStop(0.8, '#451a03');   // Burnt orange horizon
+            skyGrad.addColorStop(1, '#000000');
+            ctx.fillStyle = skyGrad;
+            ctx.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+
+            // Draw Background Mountains / Ruins silhouettes
+            ctx.fillStyle = '#0f0e0c';
+            ctx.beginPath();
+            ctx.moveTo(0, GAME_HEIGHT);
+            for(let x=0; x<=GAME_WIDTH; x+=100) {
+                ctx.lineTo(x, GAME_HEIGHT*0.6 + Math.sin(x*0.01)*80 + Math.random()*20);
+            }
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+            ctx.fill();
+
+            // Searchlights Effect
+            ctx.globalCompositeOperation = 'screen';
+            searchLights.forEach(light => {
+                light.angle += light.speed;
+                if(light.angle < Math.PI/4 || light.angle > 3*Math.PI/4) light.speed *= -1;
+                
+                ctx.beginPath();
+                ctx.moveTo(light.x, GAME_HEIGHT);
+                ctx.lineTo(light.x - Math.cos(light.angle)*2000, GAME_HEIGHT - Math.sin(light.angle)*2000 - light.width);
+                ctx.lineTo(light.x - Math.cos(light.angle)*2000, GAME_HEIGHT - Math.sin(light.angle)*2000 + light.width);
+                ctx.closePath();
+                
+                const beamGrad = ctx.createLinearGradient(light.x, GAME_HEIGHT, light.x - Math.cos(light.angle)*2000, GAME_HEIGHT - Math.sin(light.angle)*2000);
+                beamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.15)');
+                beamGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+                ctx.fillStyle = beamGrad;
+                ctx.fill();
+            });
+            ctx.globalCompositeOperation = 'source-over';
+        }
+
+        function drawTerrain() {
+            // Main Mud/Dirt Terrain
+            const gGrad = ctx.createLinearGradient(0, GAME_HEIGHT*0.4, 0, GAME_HEIGHT);
+            gGrad.addColorStop(0, '#292524'); // Dark stone edge
+            gGrad.addColorStop(0.05, '#422006'); // Deep mud
+            gGrad.addColorStop(1, '#000000'); // Pitch black bottom
+            
+            ctx.fillStyle = gGrad;
+            ctx.beginPath();
+            ctx.moveTo(0, GAME_HEIGHT);
+            ctx.lineTo(0, terrainMap[0]);
+            for (let x = 1; x < GAME_WIDTH; x++) ctx.lineTo(x, terrainMap[x]);
+            ctx.lineTo(GAME_WIDTH, GAME_HEIGHT);
+            ctx.fill();
+
+            // Highlight rugged edge
+            ctx.strokeStyle = '#1c1917';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(0, terrainMap[0]);
+            for (let x = 1; x < GAME_WIDTH; x++) ctx.lineTo(x, terrainMap[x]);
+            ctx.stroke();
+        }
+
+        function drawTank(p) {
+            ctx.save();
+            ctx.translate(p.x, p.y);
+
+            // If dead, draw broken
+            if(p.hp <= 0) {
+                ctx.fillStyle = '#111';
+                ctx.fillRect(-25, -10, 50, 15);
+                ctx.fillStyle = 'gray';
+                ctx.font = '24px sans-serif';
+                ctx.fillText('☠️', -12, -15);
+                ctx.restore();
+                return;
+            }
+
+            // Draw Aim Guide if active player
+            if (currentTurn === p.id && !isProjectilesActive) {
+                const angleRad = (p.angle * Math.PI) / 180;
+                const dirX = Math.cos(angleRad);
+                const dirY = -Math.sin(angleRad);
+                
+                let sx = dirX * 60;
+                let sy = -25 + dirY * 60;
+                const wpn = WEAPONS[p.selectedWeapon];
+                let svx = dirX * (p.power * 0.35 * wpn.speedMult);
+                let svy = dirY * (p.power * 0.35 * wpn.speedMult);
+                
+                ctx.fillStyle = p.color;
+                for(let step=0; step<20; step++) {
+                    sx += svx; sy += svy;
+                    svy += 0.3; // Grav
+                    svx += wind * 0.012; // Wind
+                    ctx.globalAlpha = 1 - (step/20);
+                    ctx.beginPath();
+                    ctx.arc(sx, sy, 3, 0, Math.PI*2);
+                    ctx.fill();
+                }
+                ctx.globalAlpha = 1.0;
+            }
+
+            // Tank Treads
+            ctx.fillStyle = '#0a0a0a';
+            ctx.beginPath();
+            ctx.roundRect(-35, -8, 70, 14, 5);
+            ctx.fill();
+            // Tread details (wheels)
+            ctx.fillStyle = '#444';
+            for(let wx = -25; wx <= 25; wx+=12) {
+                ctx.beginPath();
+                ctx.arc(wx, -1, 4, 0, Math.PI*2);
+                ctx.fill();
+            }
+
+            // Tank Body
+            ctx.fillStyle = p.tankBody;
+            ctx.beginPath();
+            ctx.moveTo(-30, -8);
+            ctx.lineTo(-20, -20);
+            ctx.lineTo(20, -20);
+            ctx.lineTo(30, -8);
+            ctx.fill();
+            
+            // Paint details
+            ctx.strokeStyle = p.color;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+
+            // Turret & Barrel
+            ctx.save();
+            ctx.translate(0, -25); // Turret rotation point
+            
+            // Draw Cat Emoji on top of turret
+            ctx.font = '28px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            // Slight bobbing animation
+            const bob = (currentTurn === p.id) ? Math.sin(Date.now()*0.005)*3 : 0;
+            ctx.fillText(p.face, 0, -18 + bob);
+            
+            // Rotate for barrel
+            const angleRad = (p.angle * Math.PI) / 180;
+            ctx.rotate(angleRad); // Note: positive angle in canvas is clockwise, but we want 0 = right, 90 = up.
+            // Wait, we designed angle such that 0 is right, 180 is left, 90 is up.
+            // In canvas, up is negative Y. So rotation is -angleRad
+            ctx.rotate(-angleRad * 2); // reset and apply proper
+            ctx.restore(); 
+
+            // Properly rotate barrel independently
+            ctx.save();
+            ctx.translate(0, -20);
+            ctx.rotate(-angleRad);
+            // Barrel
+            ctx.fillStyle = '#292524';
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(0, -5, 50, 10, 2);
+            ctx.fill(); ctx.stroke();
+            ctx.restore();
+
+            // Turret Dome
+            ctx.fillStyle = p.tankBody;
+            ctx.beginPath();
+            ctx.arc(0, -20, 12, Math.PI, 0);
+            ctx.fill();
+
+            // Turn Indicator Indicator
+            if (currentTurn === p.id && !isProjectilesActive) {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                const arrowY = -65 + Math.sin(Date.now() * 0.01) * 5;
+                ctx.moveTo(0, arrowY);
+                ctx.lineTo(-10, arrowY - 15);
+                ctx.lineTo(10, arrowY - 15);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function updateAndRender() {
+            ctx.save();
+            
+            // Apply Screen Shake
+            if (screenShake > 0) {
+                const dx = (Math.random() - 0.5) * screenShake;
+                const dy = (Math.random() - 0.5) * screenShake;
+                ctx.translate(dx, dy);
+                screenShake *= 0.9;
+                if (screenShake < 0.5) screenShake = 0;
+            }
+
+            // 1. Draw Static Env
+            drawEnvironment();
+            drawTerrain();
+
+            // 2. Draw Entities
+            drawTank(players[1]);
+            drawTank(players[2]);
+
+            // 3. Projectile Physics
+            const grav = 0.3;
+            for (let i = activeProjectiles.length - 1; i >= 0; i--) {
+                const proj = activeProjectiles[i];
+                
+                // Motion
+                proj.x += proj.vx;
+                proj.y += proj.vy;
+                proj.vy += grav;
+                proj.vx += wind * 0.012; // Wind resist
+
+                // Draw Projectile Emoji
+                ctx.font = '26px sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                
+                ctx.save();
+                ctx.translate(proj.x, proj.y);
+                // Rotate based on velocity vector for missiles
+                if (proj.data.type === 'split') {
+                    ctx.rotate(Math.atan2(proj.vy, proj.vx) + Math.PI/4); // offset for emoji orientation
+                }
+                ctx.fillText(proj.data.emoji, 0, 0);
+                ctx.restore();
+
+                // Smoke Trails
+                if(Math.random() > 0.3) {
+                    particles.push({
+                        x: proj.x, y: proj.y,
+                        vx: (Math.random()-0.5), vy: (Math.random()-0.5),
+                        life: 0.6, color: '#444', size: Math.random()*8+4
+                    });
+                }
+
+                // Bounds check (Lost in void)
+                if (proj.x < -100 || proj.x > GAME_WIDTH + 100 || proj.y > GAME_HEIGHT + 100) {
+                    activeProjectiles.splice(i, 1);
+                    continue;
+                }
+
+                // Collision with terrain
+                const px = Math.round(proj.x);
+                if (px >= 0 && px < GAME_WIDTH) {
+                    if (proj.y >= terrainMap[px]) {
+                        triggerExplosion(proj.x, proj.y, proj.data);
+                        activeProjectiles.splice(i, 1);
+                    }
+                }
+            }
+
+            // End Turn check
+            if (isProjectilesActive && activeProjectiles.length === 0 && particles.length < 5) {
+                if (!isGameOver) nextTurn();
+            }
+
+            // 4. Particle System
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx;
+                pt.y += pt.vy;
+                pt.life -= 0.02;
+
+                if (pt.life <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+
+                ctx.globalAlpha = pt.life;
+                if (pt.isText) {
+                    ctx.font = 'bold 24px Kanit';
+                    ctx.fillStyle = pt.color;
+                    ctx.fillText(pt.text, pt.x, pt.y);
+                } else {
+                    ctx.fillStyle = pt.color;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1.0;
+
+            ctx.restore(); // Restore from Screen Shake
+
+            requestAnimationFrame(updateAndRender);
+        }
+
+        // Input Handling
+        window.addEventListener('keydown', (e) => {
+            if (isProjectilesActive || isGameOver) return;
+            switch(e.key) {
+                case 'ArrowLeft': adjustAim('angle', 1); break; // Inc angle (aim left/up)
+                case 'ArrowRight': adjustAim('angle', -1); break;
+                case 'ArrowUp': adjustAim('power', 2); break;
+                case 'ArrowDown': adjustAim('power', -2); break;
+                case ' ': fireCannon(); break;
+                case '1': selectWeapon('standard'); break;
+                case '2': selectWeapon('gas'); break;
+                case '3': selectWeapon('cluster'); break;
+                case '4': selectWeapon('nuke'); break;
+            }
+        });
+
+        // Init
+        window.onload = function() {
+            initSearchlights();
+            generateTerrain();
+            randomizeWind();
+            updateTurnUI();
+            requestAnimationFrame(updateAndRender);
+        };
+    </script>
+</body>
+</html>

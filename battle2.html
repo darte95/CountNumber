@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>สงครามแมวเหมียวรถถัง 3D (Cat Tank War 3D)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts Kanit -->
+    <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;600;800;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <style>
+        * {
+            font-family: 'Kanit', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #0284c7;
+            color: #ffffff;
+        }
+
+        /* 3D Canvas Container */
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 0;
+        }
+
+        /* Light Vignette overlay for clear screen */
+        .vignette {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, rgba(0,0,0,0) 65%, rgba(0,0,0,0.25) 100%);
+            pointer-events: none;
+            z-index: 1;
+        }
+
+        /* Tactical UI Panels */
+        .ui-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            border: 2px solid rgba(148, 163, 184, 0.5);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(255, 255, 255, 0.08);
+            z-index: 10;
+        }
+
+        .ui-panel-p1 {
+            border-color: rgba(132, 204, 22, 0.9);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(132, 204, 22, 0.25);
+        }
+
+        .ui-panel-p2 {
+            border-color: rgba(239, 68, 68, 0.9);
+            box-shadow: 0 8px 25px rgba(0, 0, 0, 0.4), inset 0 0 15px rgba(239, 68, 68, 0.25);
+        }
+
+        /* Glow Text Utilities */
+        .glow-text-green { text-shadow: 0 0 10px #84cc16, 0 0 20px #4d7c0f; }
+        .glow-text-red { text-shadow: 0 0 10px #ef4444, 0 0 20px #991b1b; }
+        .glow-text-yellow { text-shadow: 0 0 10px #facc15; }
+
+        /* Custom Range Sliders */
+        input[type=range] {
+            -webkit-appearance: none;
+            width: 100%;
+            background: transparent;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            background: #facc15;
+            box-shadow: 0 0 14px #eab308;
+            cursor: pointer;
+            margin-top: -7px;
+            border: 2px solid #fff;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 8px;
+            cursor: pointer;
+            background: #1e293b;
+            border-radius: 4px;
+            border: 1px solid #475569;
+        }
+
+        /* Fire Buttons */
+        .btn-fire-p1 {
+            background: linear-gradient(135deg, #65a30d 0%, #3f6212 100%);
+            border: 2px solid #a3e635;
+            box-shadow: 0 0 15px rgba(163, 230, 53, 0.5);
+        }
+        .btn-fire-p1:hover:not(:disabled) {
+            background: linear-gradient(135deg, #84cc16 0%, #4d7c0f 100%);
+            box-shadow: 0 0 25px rgba(163, 230, 53, 0.9);
+        }
+
+        .btn-fire-p2 {
+            background: linear-gradient(135deg, #dc2626 0%, #991b1b 100%);
+            border: 2px solid #f87171;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.5);
+        }
+        .btn-fire-p2:hover:not(:disabled) {
+            background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.9);
+        }
+
+        .weapon-btn {
+            background: linear-gradient(to bottom, #334155, #1e293b);
+            border: 1px solid #475569;
+            transition: all 0.2s ease;
+        }
+        .weapon-btn.active-p1 {
+            background: linear-gradient(to bottom, #4d7c0f, #3f6212);
+            border-color: #a3e635;
+            box-shadow: 0 0 12px rgba(163, 230, 53, 0.7);
+            transform: translateY(-2px);
+        }
+        .weapon-btn.active-p2 {
+            background: linear-gradient(to bottom, #991b1b, #7f1d1d);
+            border-color: #f87171;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.7);
+            transform: translateY(-2px);
+        }
+
+        .disabled-panel {
+            opacity: 0.45;
+            pointer-events: none;
+            filter: grayscale(0.5);
+        }
+
+        .danger-stripes {
+            background: repeating-linear-gradient(
+                45deg,
+                #1e293b,
+                #1e293b 10px,
+                #334155 10px,
+                #334155 20px
+            );
+        }
+    </style>
+</head>
+<body class="relative">
+
+    <!-- 3D Canvas Engine -->
+    <div id="canvas-container"></div>
+    <div class="vignette"></div>
+
+    <!-- Top HUD Dashboard -->
+    <div class="absolute top-0 w-full p-2 sm:p-4 flex justify-between items-start pointer-events-none z-10 gap-2">
+        
+        <!-- P1 Header Stats (Left) -->
+        <div class="ui-panel ui-panel-p1 rounded-xl flex items-center p-2 w-1/3 sm:w-64 max-w-[200px] sm:max-w-xs border-lime-500">
+            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-lime-800 border-2 border-lime-400 flex items-center justify-center text-xl sm:text-2xl shadow-[0_0_12px_rgba(132,204,22,0.8)]">
+                🪖
+            </div>
+            <div class="ml-2 sm:ml-3 flex-1">
+                <div class="text-[10px] sm:text-xs font-bold text-lime-400 uppercase tracking-wider">P1 พันธมิตรแมวเขียว</div>
+                <div class="flex justify-between items-center mb-1">
+                    <span id="p1HpText" class="text-xs sm:text-sm font-black text-white glow-text-green">100 HP</span>
+                </div>
+                <div class="w-full bg-black/70 h-2.5 sm:h-3 rounded border border-gray-700 overflow-hidden">
+                    <div id="p1HpBar" class="bg-gradient-to-r from-lime-600 to-lime-400 h-full rounded transition-all duration-300" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Center Turn & Wind Info -->
+        <div class="ui-panel rounded-xl px-3 sm:px-6 py-2 flex flex-col items-center border-yellow-500 danger-stripes shadow-2xl">
+            <h1 class="text-xs sm:text-lg font-black text-yellow-300 uppercase tracking-widest text-center glow-text-yellow" style="text-shadow: 2px 2px 0 #000;">
+                <i class="fa-solid fa-shield-cat mr-1"></i> สงครามแมวรถถัง 3D
+            </h1>
+            
+            <div class="flex items-center gap-3 mt-1 bg-slate-900/80 px-3 py-1 rounded-md border border-slate-600">
+                <div class="flex items-center gap-1.5">
+                    <i class="fa-solid fa-wind text-cyan-300 text-xs"></i>
+                    <i id="windIcon" class="fa-solid fa-arrow-right text-cyan-400 text-sm"></i>
+                    <span id="windVal" class="text-xs sm:text-sm font-bold text-cyan-300 w-8 text-center">0.0</span>
+                </div>
+                <div class="w-px h-4 bg-slate-600"></div>
+                <div id="turnBadge" class="text-xs sm:text-sm font-bold text-lime-400 glow-text-green">
+                    <i class="fa-solid fa-crosshairs animate-spin-slow mr-1"></i> ตาของ: P1 สีเขียว
+                </div>
+            </div>
+        </div>
+
+        <!-- P2 Header Stats (Right) -->
+        <div class="ui-panel ui-panel-p2 rounded-xl flex items-center p-2 w-1/3 sm:w-64 max-w-[200px] sm:max-w-xs flex-row-reverse border-red-500">
+            <div class="w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-red-900 border-2 border-red-400 flex items-center justify-center text-xl sm:text-2xl shadow-[0_0_12px_rgba(239,68,68,0.8)]">
+                😼
+            </div>
+            <div class="mr-2 sm:mr-3 flex-1 text-right">
+                <div class="text-[10px] sm:text-xs font-bold text-red-400 uppercase tracking-wider">P2 จักรวรรดิแมวแดง</div>
+                <div class="flex justify-between items-center flex-row-reverse mb-1">
+                    <span id="p2HpText" class="text-xs sm:text-sm font-black text-white glow-text-red">100 HP</span>
+                </div>
+                <div class="w-full bg-black/70 h-2.5 sm:h-3 rounded border border-gray-700 overflow-hidden flex justify-end">
+                    <div id="p2HpBar" class="bg-gradient-to-l from-red-600 to-red-400 h-full rounded transition-all duration-300" style="width: 100%;"></div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Center Toast Alerts -->
+    <div class="absolute inset-0 flex justify-center items-center pointer-events-none z-20">
+        <div id="statusToast" class="bg-slate-900/95 text-yellow-300 px-6 py-2 rounded-lg border-2 border-yellow-400 text-base sm:text-xl font-bold shadow-[0_0_20px_rgba(234,179,8,0.7)] transform scale-90 opacity-0 transition-all duration-300">
+            สนามรบสว่างสดใส พร้อมแรงยิงระดับ 1000%!
+        </div>
+    </div>
+
+    <!-- Separate Control Toolbars for P1 (Left) and P2 (Right) -->
+    <div class="absolute bottom-0 w-full p-2 sm:p-4 z-10 flex flex-col md:flex-row justify-between items-end pointer-events-none gap-3">
+        
+        <!-- ==================== PLAYER 1 TOOLBAR (LEFT) ==================== -->
+        <div id="panel-p1" class="ui-panel ui-panel-p1 w-full md:w-[48%] rounded-2xl p-3 pointer-events-auto flex flex-col gap-2 transition-all duration-300">
+            <div class="flex justify-between items-center border-b border-lime-800/60 pb-1">
+                <span class="text-xs sm:text-sm font-extrabold text-lime-400 uppercase flex items-center gap-1.5">
+                    <i class="fa-solid fa-gamepad"></i> แถบควบคุมยิง P1 (แมวเขียว)
+                </span>
+                <span id="p1StatusTag" class="text-[10px] bg-lime-900/80 border border-lime-500 text-lime-300 px-2 py-0.5 rounded font-bold">
+                    พร้อมยิง
+                </span>
+            </div>
+
+            <!-- Weapons Selection Grid P1 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="selectWeapon(1, 'standard')" id="p1-wpn-standard" class="weapon-btn active-p1 rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl">💣</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-gray-200">ระเบิดมือ</span>
+                </button>
+                <button onclick="selectWeapon(1, 'gas')" id="p1-wpn-gas" class="weapon-btn rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl">☣️</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-gray-200">แก๊สพิษ</span>
+                </button>
+                <button onclick="selectWeapon(1, 'cluster')" id="p1-wpn-cluster" class="weapon-btn rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl">🚀</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-gray-200">มิสไซล์</span>
+                </button>
+                <button onclick="selectWeapon(1, 'nuke')" id="p1-wpn-nuke" class="weapon-btn rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl text-red-400 animate-pulse">☢️</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-red-400">นิวเคลียร์</span>
+                </button>
+            </div>
+
+            <!-- Targeting Sliders P1 (Power up to 1000%) -->
+            <div class="bg-black/50 p-2 rounded-xl border border-lime-900/50 flex flex-col gap-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-28 text-xs font-bold text-gray-200">มุมยิง: <span id="p1AngleVal" class="text-yellow-400">45</span>°</div>
+                    <button onclick="adjustAim(1, 'angle', -1)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">-</button>
+                    <input type="range" id="p1AngleSlider" min="0" max="180" value="45" class="flex-1">
+                    <button onclick="adjustAim(1, 'angle', 1)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">+</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-28 text-xs font-bold text-gray-200">แรงยิง: <span id="p1PowerVal" class="text-amber-300 font-extrabold">100</span>%</div>
+                    <button onclick="adjustAim(1, 'power', -25)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">-</button>
+                    <input type="range" id="p1PowerSlider" min="10" max="1000" value="100" class="flex-1">
+                    <button onclick="adjustAim(1, 'power', 25)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">+</button>
+                </div>
+            </div>
+
+            <!-- Fire Action P1 -->
+            <button id="p1FireBtn" onclick="fireCannon(1)" class="btn-fire-p1 w-full py-2 rounded-xl text-white font-black text-lg sm:text-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
+                <i class="fa-solid fa-crosshairs"></i> ยิงระเบิด! (P1)
+            </button>
+        </div>
+
+
+        <!-- ==================== PLAYER 2 TOOLBAR (RIGHT) ==================== -->
+        <div id="panel-p2" class="ui-panel ui-panel-p2 w-full md:w-[48%] rounded-2xl p-3 pointer-events-auto flex flex-col gap-2 transition-all duration-300 disabled-panel">
+            <div class="flex justify-between items-center border-b border-red-800/60 pb-1">
+                <span class="text-xs sm:text-sm font-extrabold text-red-400 uppercase flex items-center gap-1.5">
+                    <i class="fa-solid fa-gamepad"></i> แถบควบคุมยิง P2 (แมวแดง)
+                </span>
+                <span id="p2StatusTag" class="text-[10px] bg-red-950/80 border border-red-600 text-red-300 px-2 py-0.5 rounded font-bold">
+                    รอตาเดิน...
+                </span>
+            </div>
+
+            <!-- Weapons Selection Grid P2 -->
+            <div class="grid grid-cols-4 gap-1.5">
+                <button onclick="selectWeapon(2, 'standard')" id="p2-wpn-standard" class="weapon-btn active-p2 rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl">💣</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-gray-200">ระเบิดมือ</span>
+                </button>
+                <button onclick="selectWeapon(2, 'gas')" id="p2-wpn-gas" class="weapon-btn rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl">☣️</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-gray-200">แก๊สพิษ</span>
+                </button>
+                <button onclick="selectWeapon(2, 'cluster')" id="p2-wpn-cluster" class="weapon-btn rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl">🚀</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-gray-200">มิสไซล์</span>
+                </button>
+                <button onclick="selectWeapon(2, 'nuke')" id="p2-wpn-nuke" class="weapon-btn rounded-lg p-1.5 flex flex-col items-center">
+                    <span class="text-lg sm:text-xl text-red-400 animate-pulse">☢️</span>
+                    <span class="text-[9px] sm:text-[11px] font-bold text-red-400">นิวเคลียร์</span>
+                </button>
+            </div>
+
+            <!-- Targeting Sliders P2 (Power up to 1000%) -->
+            <div class="bg-black/50 p-2 rounded-xl border border-red-900/50 flex flex-col gap-2">
+                <div class="flex items-center gap-2">
+                    <div class="w-28 text-xs font-bold text-gray-200">มุมยิง: <span id="p2AngleVal" class="text-yellow-400">135</span>°</div>
+                    <button onclick="adjustAim(2, 'angle', -1)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">-</button>
+                    <input type="range" id="p2AngleSlider" min="0" max="180" value="135" class="flex-1">
+                    <button onclick="adjustAim(2, 'angle', 1)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">+</button>
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-28 text-xs font-bold text-gray-200">แรงยิง: <span id="p2PowerVal" class="text-amber-300 font-extrabold">100</span>%</div>
+                    <button onclick="adjustAim(2, 'power', -25)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">-</button>
+                    <input type="range" id="p2PowerSlider" min="10" max="1000" value="100" class="flex-1">
+                    <button onclick="adjustAim(2, 'power', 25)" class="w-7 h-7 bg-slate-800 hover:bg-slate-700 rounded text-white font-bold active:scale-90 border border-slate-600">+</button>
+                </div>
+            </div>
+
+            <!-- Fire Action P2 -->
+            <button id="p2FireBtn" onclick="fireCannon(2)" class="btn-fire-p2 w-full py-2 rounded-xl text-white font-black text-lg sm:text-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
+                <i class="fa-solid fa-crosshairs"></i> ยิงระเบิด! (P2)
+            </button>
+        </div>
+
+    </div>
+
+    <!-- Audio Toggle Button floating on side -->
+    <div class="absolute bottom-24 right-4 z-20">
+        <button onclick="toggleAudio()" class="w-10 h-10 bg-slate-900/90 hover:bg-slate-800 rounded-full border border-yellow-400/80 flex items-center justify-center text-yellow-400 shadow-xl">
+            <i class="fa-solid fa-volume-high text-lg audioIcon"></i>
+        </button>
+    </div>
+
+    <!-- Victory Modal -->
+    <div id="victoryModal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md flex items-center justify-center p-4 z-50 hidden">
+        <div class="bg-slate-900 border-2 border-yellow-500 p-8 rounded-2xl max-w-md w-full text-center shadow-[0_0_50px_rgba(202,138,4,0.5)] relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-2 danger-stripes"></div>
+            
+            <div id="winnerTextIcon" class="text-7xl mb-4 drop-shadow-[0_0_20px_rgba(255,255,255,0.6)]">🎖️</div>
+            <h2 id="winnerText" class="text-3xl font-black text-yellow-400 mb-2 uppercase tracking-wide">ผู้ชนะคือ แมวเขียว!</h2>
+            <p class="text-gray-300 text-sm mb-6">ชัยชนะแห่งสนามรบ 3D ตกเป็นของท่านแล้ว!</p>
+
+            <div class="bg-black/60 p-4 rounded-lg mb-6 border border-slate-700 text-left text-sm text-gray-300 space-y-2">
+                <div class="flex justify-between border-b border-slate-700 pb-1">
+                    <span>จำนวนรอบการรบ:</span><span id="statRounds" class="font-bold text-white">0</span>
+                </div>
+                <div class="flex justify-between pt-1">
+                    <span>พลังทำลายล้างสูงสุด:</span><span class="font-bold text-yellow-400">กระสุนระดับ 1000%</span>
+                </div>
+            </div>
+
+            <button onclick="resetGame()" class="w-full bg-gradient-to-b from-yellow-500 to-yellow-700 hover:from-yellow-400 hover:to-yellow-600 text-black font-black text-xl py-3 rounded-xl shadow-xl active:scale-95 border-2 border-yellow-300">
+                <i class="fa-solid fa-rotate-right mr-2"></i> สั่งการเริ่มรบใหม่
+            </button>
+        </div>
+    </div>
+
+    <script>
+        // Web Audio API Synthesizer
+        class SoundFX {
+            constructor() {
+                this.ctx = null;
+                this.enabled = true;
+            }
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) this.ctx = new AudioCtx();
+                }
+                if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+            }
+            playShoot() {
+                if (!this.enabled) return;
+                this.init(); if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(220, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(30, this.ctx.currentTime + 0.5);
+                gain.gain.setValueAtTime(0.8, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + 0.5);
+                osc.connect(gain); gain.connect(this.ctx.destination);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.5);
+            }
+            playExplode(isNuke = false) {
+                if (!this.enabled) return;
+                this.init(); if (!this.ctx) return;
+                const duration = isNuke ? 2.2 : 0.9;
+                const bufferSize = this.ctx.sampleRate * duration;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+                
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(isNuke ? 700 : 1200, this.ctx.currentTime);
+                filter.frequency.linearRampToValueAtTime(20, this.ctx.currentTime + duration);
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(isNuke ? 1.0 : 0.8, this.ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, this.ctx.currentTime + duration);
+                
+                noise.connect(filter); filter.connect(gain); gain.connect(this.ctx.destination);
+                noise.start();
+            }
+        }
+        const sfx = new SoundFX();
+        function toggleAudio() {
+            sfx.enabled = !sfx.enabled;
+            document.querySelectorAll('.audioIcon').forEach(i => {
+                i.className = sfx.enabled ? "fa-solid fa-volume-high text-lg audioIcon" : "fa-solid fa-volume-xmark text-lg text-gray-500 audioIcon";
+            });
+        }
+
+        // Weapon Specifications
+        const WEAPONS = {
+            standard: { name: 'ระเบิดมือ', damage: 25, radius: 14, speedMult: 1.0, color: 0xfacc15, emoji: '💣', type: 'single' },
+            gas:      { name: 'แก๊สพิษ', damage: 15, radius: 22, speedMult: 0.85, color: 0x84cc16, emoji: '☣️', type: 'gas' },
+            cluster:  { name: 'มิสไซล์', damage: 16, radius: 10, speedMult: 1.2, color: 0x38bdf8, emoji: '🚀', type: 'split' },
+            nuke:     { name: 'นิวเคลียร์', damage: 55, radius: 32, speedMult: 0.7, color: 0xef4444, emoji: '☢️', type: 'nuke' }
+        };
+
+        // Game State Variables
+        let currentTurn = 1; // 1 or 2
+        let isProjectilesActive = false;
+        let totalRounds = 0;
+        let isGameOver = false;
+        let wind = 0;
+
+        // Player Objects Data (Default Power set to 100)
+        const players = {
+            1: {
+                id: 1, name: 'P1 พันธมิตรแมวเขียว', color: 0x84cc16, darkColor: 0x3f6212,
+                x: -60, z: 0, hp: 100, angle: 45, power: 100, selectedWeapon: 'standard', mesh: null, turretMesh: null, barrelMesh: null
+            },
+            2: {
+                id: 2, name: 'P2 จักรวรรดิแมวแดง', color: 0xef4444, darkColor: 0x991b1b,
+                x: 60, z: 0, hp: 100, angle: 135, power: 100, selectedWeapon: 'standard', mesh: null, turretMesh: null, barrelMesh: null
+            }
+        };
+
+        // Three.js Scene Core Setup
+        let scene, camera, renderer;
+        let terrainGeometry, terrainMesh;
+        const TERRAIN_WIDTH = 240;
+        const TERRAIN_DEPTH = 120;
+        const TERRAIN_SEGMENTS_X = 240;
+        const TERRAIN_SEGMENTS_Z = 120;
+        let heightData = new Float32Array((TERRAIN_SEGMENTS_X + 1) * (TERRAIN_SEGMENTS_Z + 1));
+
+        let active3DProjectiles = [];
+        let particles3D = [];
+        let searchLights = [];
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            
+            // Scene with Bright Daylight Sky & Atmospheric Fog
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x7dd3fc); // Bright Cyan Daylight Sky
+            scene.fog = new THREE.FogExp2(0x7dd3fc, 0.0018); // Soft distant sky fog
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 3000);
+            camera.position.set(0, 55, 125);
+            camera.lookAt(0, 8, 0);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Significantly Brightened Lighting Setup
+            const ambientLight = new THREE.AmbientLight(0xffffff, 1.15); // Vibrant global ambient light
+            scene.add(ambientLight);
+
+            // Soft Hemisphere Sky Fill Light
+            const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x475569, 0.75);
+            hemiLight.position.set(0, 100, 0);
+            scene.add(hemiLight);
+
+            // Main Bright Sun Directional Light
+            const mainSunLight = new THREE.DirectionalLight(0xfffbeb, 1.7);
+            mainSunLight.position.set(60, 120, 70);
+            mainSunLight.castShadow = true;
+            mainSunLight.shadow.mapSize.width = 2048;
+            mainSunLight.shadow.mapSize.height = 2048;
+            mainSunLight.shadow.camera.near = 0.5;
+            mainSunLight.shadow.camera.far = 400;
+            mainSunLight.shadow.camera.left = -140;
+            mainSunLight.shadow.camera.right = 140;
+            mainSunLight.shadow.camera.top = 80;
+            mainSunLight.shadow.camera.bottom = -80;
+            scene.add(mainSunLight);
+
+            // Secondary Daylight Backlight
+            const fillLight = new THREE.DirectionalLight(0xbae6fd, 0.6);
+            fillLight.position.set(-70, 90, -50);
+            scene.add(fillLight);
+
+            // Build Deformable 3D Terrain
+            buildTerrain();
+
+            // Build 3D Cat Tanks
+            players[1].mesh = create3DCatTank(players[1], 0x84cc16);
+            players[2].mesh = create3DCatTank(players[2], 0xef4444);
+            scene.add(players[1].mesh);
+            scene.add(players[2].mesh);
+
+            // Place tanks on ground terrain height
+            updateTankPositions();
+
+            // Build Searchlights
+            createSearchlights();
+
+            // Handle Resize
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function getGridIndex(ix, iz) {
+            return iz * (TERRAIN_SEGMENTS_X + 1) + ix;
+        }
+
+        function getTerrainHeight(worldX, worldZ) {
+            const normX = (worldX + TERRAIN_WIDTH / 2) / TERRAIN_WIDTH;
+            const normZ = (worldZ + TERRAIN_DEPTH / 2) / TERRAIN_DEPTH;
+
+            const ix = Math.min(TERRAIN_SEGMENTS_X, Math.max(0, Math.floor(normX * TERRAIN_SEGMENTS_X)));
+            const iz = Math.min(TERRAIN_SEGMENTS_Z, Math.max(0, Math.floor(normZ * TERRAIN_SEGMENTS_Z)));
+
+            return heightData[getGridIndex(ix, iz)];
+        }
+
+        function buildTerrain() {
+            terrainGeometry = new THREE.PlaneGeometry(
+                TERRAIN_WIDTH, TERRAIN_DEPTH,
+                TERRAIN_SEGMENTS_X, TERRAIN_SEGMENTS_Z
+            );
+            terrainGeometry.rotateX(-Math.PI / 2); // Orient flat on XZ plane
+
+            const posAttr = terrainGeometry.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const x = posAttr.getX(i);
+                const z = posAttr.getZ(i);
+
+                // Generate natural hills and valleys
+                let h = Math.sin(x * 0.04) * 6 + Math.cos(z * 0.07) * 3 + Math.sin(x * 0.02) * 9;
+                h -= Math.exp(-Math.pow(x * 0.035, 2)) * 4;
+
+                posAttr.setY(i, h);
+
+                const ix = Math.round(((x + TERRAIN_WIDTH / 2) / TERRAIN_WIDTH) * TERRAIN_SEGMENTS_X);
+                const iz = Math.round(((z + TERRAIN_DEPTH / 2) / TERRAIN_DEPTH) * TERRAIN_SEGMENTS_Z);
+                heightData[getGridIndex(ix, iz)] = h;
+            }
+
+            terrainGeometry.computeVertexNormals();
+
+            // Vibrant Daylight Grass Material
+            const terrainMat = new THREE.MeshStandardMaterial({
+                color: 0x5b8a3b, // Vivid tactical green grass
+                roughness: 0.75,
+                metalness: 0.05,
+                flatShading: true
+            });
+
+            terrainMesh = new THREE.Mesh(terrainGeometry, terrainMat);
+            terrainMesh.receiveShadow = true;
+            scene.add(terrainMesh);
+        }
+
+        function create3DCatTank(playerData, mainColor) {
+            const group = new THREE.Group();
+
+            // 1. Tank Tracks (Left & Right)
+            const trackGeo = new THREE.BoxGeometry(7, 3, 12);
+            const trackMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+            
+            const trackL = new THREE.Mesh(trackGeo, trackMat);
+            trackL.position.set(-4, 1.5, 0);
+            trackL.castShadow = true;
+            group.add(trackL);
+
+            const trackR = new THREE.Mesh(trackGeo, trackMat);
+            trackR.position.set(4, 1.5, 0);
+            trackR.castShadow = true;
+            group.add(trackR);
+
+            // 2. Chassis Hull
+            const hullGeo = new THREE.BoxGeometry(8, 3.5, 10);
+            const hullMat = new THREE.MeshStandardMaterial({ color: playerData.darkColor, roughness: 0.5, metalness: 0.3 });
+            const hull = new THREE.Mesh(hullGeo, hullMat);
+            hull.position.set(0, 3, 0);
+            hull.castShadow = true;
+            group.add(hull);
+
+            // Team Strip Accent
+            const stripGeo = new THREE.BoxGeometry(8.2, 0.8, 10.2);
+            const stripMat = new THREE.MeshStandardMaterial({ color: mainColor });
+            const strip = new THREE.Mesh(stripGeo, stripMat);
+            strip.position.set(0, 3, 0);
+            group.add(strip);
+
+            // 3. Turret Base Dome
+            const turretGroup = new THREE.Group();
+            turretGroup.position.set(0, 5, 0);
+
+            const turretGeo = new THREE.SphereGeometry(3, 16, 16, 0, Math.PI * 2, 0, Math.PI / 2);
+            const turretMat = new THREE.MeshStandardMaterial({ color: playerData.darkColor, roughness: 0.4 });
+            const turret = new THREE.Mesh(turretGeo, turretMat);
+            turret.castShadow = true;
+            turretGroup.add(turret);
+
+            // 4. Cat Head Helmet on Turret
+            const catHeadGeo = new THREE.SphereGeometry(2.2, 16, 16);
+            const catHeadMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc });
+            const catHead = new THREE.Mesh(catHeadGeo, catHeadMat);
+            catHead.position.set(0, 2, 0);
+            turretGroup.add(catHead);
+
+            // Cat Ears
+            const earGeo = new THREE.ConeGeometry(0.8, 1.5, 4);
+            const earMat = new THREE.MeshStandardMaterial({ color: playerData.id === 1 ? 0x84cc16 : 0xef4444 });
+            
+            const earL = new THREE.Mesh(earGeo, earMat);
+            earL.position.set(-1.2, 3.8, 0);
+            earL.rotation.z = 0.2;
+            turretGroup.add(earL);
+
+            const earR = new THREE.Mesh(earGeo, earMat);
+            earR.position.set(1.2, 3.8, 0);
+            earR.rotation.z = -0.2;
+            turretGroup.add(earR);
+
+            // Helmet Hat
+            const helmetGeo = new THREE.CylinderGeometry(2.3, 2.5, 1, 16);
+            const helmetMat = new THREE.MeshStandardMaterial({ color: playerData.id === 1 ? 0x3f6212 : 0x991b1b });
+            const helmet = new THREE.Mesh(helmetGeo, helmetMat);
+            helmet.position.set(0, 3.5, 0);
+            turretGroup.add(helmet);
+
+            // 5. Cannon Barrel Pivot
+            const barrelGroup = new THREE.Group();
+            barrelGroup.position.set(0, 0, 0);
+
+            const barrelGeo = new THREE.CylinderGeometry(0.5, 0.6, 9, 12);
+            barrelGeo.rotateX(Math.PI / 2);
+            barrelGeo.translate(0, 0, 4.5); // Pivot at base
+            const barrelMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.2 });
+            const barrel = new THREE.Mesh(barrelGeo, barrelMat);
+            barrel.castShadow = true;
+            barrelGroup.add(barrel);
+
+            turretGroup.add(barrelGroup);
+            group.add(turretGroup);
+
+            // Store references
+            playerData.turretMesh = turretGroup;
+            playerData.barrelMesh = barrelGroup;
+
+            // Aim Trajectory Line Visualizer
+            const lineMat = new THREE.LineDashedMaterial({ color: mainColor, dashSize: 2, gapSize: 1, opacity: 0.9, transparent: true });
+            const lineGeo = new THREE.BufferGeometry();
+            const aimLine = new THREE.Line(lineGeo, lineMat);
+            group.userData.aimLine = aimLine;
+            scene.add(aimLine);
+
+            return group;
+        }
+
+        function createSearchlights() {
+            for (let i = 0; i < 3; i++) {
+                const lightSpot = new THREE.SpotLight(0xfef08a, 1.8, 160, Math.PI / 7, 0.5, 1);
+                lightSpot.position.set((i - 1) * 80, 0, -35);
+                
+                const targetObj = new THREE.Object3D();
+                targetObj.position.set((i - 1) * 80, 70, 0);
+                scene.add(targetObj);
+                
+                lightSpot.target = targetObj;
+                scene.add(lightSpot);
+
+                searchLights.push({
+                    light: lightSpot,
+                    target: targetObj,
+                    baseX: (i - 1) * 80,
+                    speed: 0.012 + i * 0.004,
+                    time: i * 2
+                });
+            }
+        }
+
+        function updateTankPositions() {
+            [1, 2].forEach(pid => {
+                const p = players[pid];
+                p.y = getTerrainHeight(p.x, p.z);
+                p.mesh.position.set(p.x, p.y, p.z);
+                p.mesh.rotation.y = pid === 1 ? Math.PI / 2 : -Math.PI / 2;
+            });
+            updateAimVisuals();
+        }
+
+        // Calculate initial launch velocity for up to 1000% power
+        function getLaunchSpeed(power, wpn) {
+            // Smooth velocity scaling accommodating up to 1000% power
+            return Math.pow(power / 100, 0.82) * 28 * wpn.speedMult;
+        }
+
+        function updateAimVisuals() {
+            [1, 2].forEach(pid => {
+                const p = players[pid];
+                if (!p.barrelMesh) return;
+
+                const rad = (p.angle * Math.PI) / 180;
+                p.barrelMesh.rotation.x = -Math.sin(rad) * 0.8;
+
+                const aimLine = p.mesh.userData.aimLine;
+                if (currentTurn === pid && !isProjectilesActive && !isGameOver) {
+                    aimLine.visible = true;
+
+                    const points = [];
+                    const wpn = WEAPONS[p.selectedWeapon];
+                    const speed = getLaunchSpeed(p.power, wpn);
+
+                    let dirX = Math.cos(rad);
+                    let dirY = Math.sin(rad);
+
+                    let currX = p.x + dirX * 8;
+                    let currY = p.y + 6 + dirY * 8;
+                    let currZ = p.z;
+
+                    let vx = dirX * speed;
+                    let vy = dirY * speed;
+                    let vz = 0;
+
+                    // Dynamic trajectory prediction length based on power
+                    const totalSteps = Math.min(100, Math.floor(30 + (p.power / 100) * 15));
+                    for (let step = 0; step < totalSteps; step++) {
+                        points.push(new THREE.Vector3(currX, currY, currZ));
+                        currX += vx * 0.1;
+                        currY += vy * 0.1;
+                        currZ += vz * 0.1;
+                        vy -= 9.8 * 0.1 * 0.45; // Gravity
+                        vx += wind * 0.015; // Wind drift
+                    }
+
+                    aimLine.geometry.setFromPoints(points);
+                    aimLine.computeLineDistances();
+                } else {
+                    aimLine.visible = false;
+                }
+            });
+        }
+
+        // Adjust Angle and Power (Supports Power up to 1000%)
+        function adjustAim(pid, type, delta) {
+            if (isProjectilesActive || pid !== currentTurn) return;
+            const p = players[pid];
+            let newVal = p[type] + delta;
+
+            if (type === 'angle') {
+                newVal = Math.max(0, Math.min(180, newVal));
+                document.getElementById(`p${pid}AngleSlider`).value = newVal;
+                document.getElementById(`p${pid}AngleVal`).innerText = newVal;
+            } else {
+                // Extended Power Range: 10% to 1000%
+                newVal = Math.max(10, Math.min(1000, newVal));
+                document.getElementById(`p${pid}PowerSlider`).value = newVal;
+                document.getElementById(`p${pid}PowerVal`).innerText = newVal;
+            }
+            p[type] = newVal;
+            updateAimVisuals();
+        }
+
+        // Event listeners for Range Sliders
+        document.getElementById('p1AngleSlider').addEventListener('input', (e) => setAimRaw(1, 'angle', parseInt(e.target.value)));
+        document.getElementById('p1PowerSlider').addEventListener('input', (e) => setAimRaw(1, 'power', parseInt(e.target.value)));
+        document.getElementById('p2AngleSlider').addEventListener('input', (e) => setAimRaw(2, 'angle', parseInt(e.target.value)));
+        document.getElementById('p2PowerSlider').addEventListener('input', (e) => setAimRaw(2, 'power', parseInt(e.target.value)));
+
+        function setAimRaw(pid, type, val) {
+            if (isProjectilesActive || pid !== currentTurn) return;
+            players[pid][type] = val;
+            document.getElementById(`p${pid}${type.charAt(0).toUpperCase() + type.slice(1)}Val`).innerText = val;
+            updateAimVisuals();
+        }
+
+        function selectWeapon(pid, type) {
+            if (isProjectilesActive || pid !== currentTurn) return;
+            players[pid].selectedWeapon = type;
+
+            document.querySelectorAll(`#panel-p${pid} .weapon-btn`).forEach(b => {
+                b.classList.remove(`active-p${pid}`);
+            });
+            document.getElementById(`p${pid}-wpn-${type}`).classList.add(`active-p${pid}`);
+            updateAimVisuals();
+        }
+
+        function randomizeWind() {
+            wind = (Math.random() * 8 - 4);
+            const windValEl = document.getElementById('windVal');
+            const windIcon = document.getElementById('windIcon');
+            windValEl.innerText = Math.abs(wind).toFixed(1);
+            windIcon.className = wind < 0 ? "fa-solid fa-arrow-left text-cyan-400 text-sm" : "fa-solid fa-arrow-right text-cyan-400 text-sm";
+        }
+
+        function updateTurnUI() {
+            const isP1 = currentTurn === 1;
+
+            const p1Panel = document.getElementById('panel-p1');
+            const p2Panel = document.getElementById('panel-p2');
+            const p1Tag = document.getElementById('p1StatusTag');
+            const p2Tag = document.getElementById('p2StatusTag');
+
+            if (isP1) {
+                p1Panel.classList.remove('disabled-panel');
+                p2Panel.classList.add('disabled-panel');
+                p1Tag.innerText = "ถึงตาพร้อมยิง!";
+                p1Tag.className = "text-[10px] bg-lime-900 border border-lime-400 text-lime-300 px-2 py-0.5 rounded font-bold animate-pulse";
+                p2Tag.innerText = "รอตาเดิน...";
+                p2Tag.className = "text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-bold";
+            } else {
+                p2Panel.classList.remove('disabled-panel');
+                p1Panel.classList.add('disabled-panel');
+                p2Tag.innerText = "ถึงตาพร้อมยิง!";
+                p2Tag.className = "text-[10px] bg-red-900 border border-red-400 text-red-300 px-2 py-0.5 rounded font-bold animate-pulse";
+                p1Tag.innerText = "รอตาเดิน...";
+                p1Tag.className = "text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-bold";
+            }
+
+            const badge = document.getElementById('turnBadge');
+            badge.className = `text-xs sm:text-sm font-bold ${isP1 ? 'text-lime-400 glow-text-green' : 'text-red-400 glow-text-red'}`;
+            badge.innerHTML = `<i class="fa-solid fa-crosshairs animate-spin-slow mr-1"></i> ตาของ: ${isP1 ? 'P1 แมวเขียว' : 'P2 แมวแดง'}`;
+
+            showToast(`เริ่มตาเดินของ ${players[currentTurn].name}!`);
+            updateAimVisuals();
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('statusToast');
+            toast.innerText = msg;
+            toast.classList.remove('scale-90', 'opacity-0');
+            toast.classList.add('scale-100', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.remove('scale-100', 'opacity-100');
+                toast.classList.add('scale-90', 'opacity-0');
+            }, 2000);
+        }
+
+        function fireCannon(pid) {
+            if (isProjectilesActive || isGameOver || pid !== currentTurn) return;
+
+            sfx.playShoot();
+            isProjectilesActive = true;
+
+            const p = players[pid];
+            const wpn = WEAPONS[p.selectedWeapon];
+
+            const rad = (p.angle * Math.PI) / 180;
+            const dirX = Math.cos(rad);
+            const dirY = Math.sin(rad);
+
+            const startX = p.x + dirX * 9;
+            const startY = p.y + 6 + dirY * 9;
+            const startZ = p.z;
+
+            // Speed calculation using 1000% power curve
+            const speed = getLaunchSpeed(p.power, wpn);
+
+            // Spawn 3D Muzzle Flash Particles
+            const particleCount = Math.min(40, Math.floor(15 + (p.power / 100) * 5));
+            for (let i = 0; i < particleCount; i++) {
+                createParticle3D(
+                    startX, startY, startZ,
+                    dirX * (Math.random() * 12 + 3) + (Math.random() - 0.5) * 4,
+                    dirY * (Math.random() * 12 + 3) + (Math.random() - 0.5) * 4,
+                    (Math.random() - 0.5) * 4,
+                    0xfacc15, Math.random() * 1.8 + 0.5, 0.6
+                );
+            }
+
+            if (wpn.type === 'split') {
+                [-0.15, 0, 0.15].forEach(angleOffset => {
+                    const spreadRad = rad + angleOffset;
+                    spawn3DProjectile(
+                        startX, startY, startZ,
+                        Math.cos(spreadRad) * speed,
+                        Math.sin(spreadRad) * speed,
+                        0, wpn
+                    );
+                });
+            } else {
+                spawn3DProjectile(
+                    startX, startY, startZ,
+                    dirX * speed, dirY * speed, 0, wpn
+                );
+            }
+
+            updateAimVisuals();
+        }
+
+        function spawn3DProjectile(x, y, z, vx, vy, vz, wpn) {
+            const geo = new THREE.SphereGeometry(wpn.type === 'nuke' ? 2.0 : 1.2, 16, 16);
+            const mat = new THREE.MeshStandardMaterial({
+                color: wpn.color,
+                emissive: wpn.color,
+                emissiveIntensity: 1.0,
+                roughness: 0.1
+            });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            scene.add(mesh);
+
+            active3DProjectiles.push({
+                mesh: mesh,
+                vx: vx, vy: vy, vz: vz,
+                data: wpn
+            });
+        }
+
+        function trigger3DExplosion(x, y, z, wpn) {
+            const isNuke = wpn.type === 'nuke';
+            const isGas = wpn.type === 'gas';
+
+            sfx.playExplode(isNuke);
+            triggerCameraShake(isNuke ? 3.8 : 1.8);
+
+            const radius = wpn.radius;
+
+            // Deform 3D Terrain Heightmap
+            const posAttr = terrainGeometry.attributes.position;
+            for (let i = 0; i < posAttr.count; i++) {
+                const vx = posAttr.getX(i);
+                const vz = posAttr.getZ(i);
+
+                const dist = Math.hypot(vx - x, vz - z);
+                if (dist < radius) {
+                    const craterFactor = Math.cos((dist / radius) * (Math.PI / 2));
+                    const currentY = posAttr.getY(i);
+                    const newY = currentY - craterFactor * (radius * 0.45);
+                    posAttr.setY(i, newY);
+
+                    const ix = Math.round(((vx + TERRAIN_WIDTH / 2) / TERRAIN_WIDTH) * TERRAIN_SEGMENTS_X);
+                    const iz = Math.round(((vz + TERRAIN_DEPTH / 2) / TERRAIN_DEPTH) * TERRAIN_SEGMENTS_Z);
+                    heightData[getGridIndex(ix, iz)] = newY;
+                }
+            }
+            terrainGeometry.computeVertexNormals();
+            terrainGeometry.attributes.position.needsUpdate = true;
+
+            // Explosion Particle Cloud
+            const particleCount = isNuke ? 130 : (isGas ? 75 : 50);
+            for (let i = 0; i < particleCount; i++) {
+                const pAngle = Math.random() * Math.PI * 2;
+                const pElev = Math.random() * Math.PI * 0.5;
+                const pSpeed = Math.random() * (isNuke ? 24 : 14) + 2;
+
+                let color = isGas ? 0x84cc16 : (isNuke ? 0xef4444 : 0xf97316);
+                if (Math.random() > 0.6) color = 0xfacc15;
+                if (Math.random() > 0.85) color = 0x38bdf8;
+
+                createParticle3D(
+                    x, y, z,
+                    Math.cos(pAngle) * Math.cos(pElev) * pSpeed,
+                    Math.sin(pElev) * pSpeed + (isGas ? 1 : 3),
+                    Math.sin(pAngle) * Math.cos(pElev) * pSpeed,
+                    color,
+                    Math.random() * (isNuke ? 3.2 : 2.0) + 0.8,
+                    isGas ? 2.5 : 1.2
+                );
+            }
+
+            // Damage Calculation
+            [1, 2].forEach(pid => {
+                const p = players[pid];
+                const dist = Math.hypot(p.x - x, p.z - z);
+                if (dist < radius + 8) {
+                    const factor = Math.max(0.15, 1 - (dist / (radius + 8)));
+                    const dmg = Math.round(wpn.damage * factor);
+                    p.hp = Math.max(0, p.hp - dmg);
+                }
+            });
+
+            updateTankPositions();
+            updateHealthUI();
+            checkGameOver();
+        }
+
+        function createParticle3D(x, y, z, vx, vy, vz, color, size, life) {
+            const geo = new THREE.SphereGeometry(size, 8, 8);
+            const mat = new THREE.MeshBasicMaterial({ color: color, transparent: true, opacity: 0.95 });
+            const mesh = new THREE.Mesh(geo, mat);
+            mesh.position.set(x, y, z);
+            scene.add(mesh);
+
+            particles3D.push({
+                mesh: mesh,
+                vx: vx, vy: vy, vz: vz,
+                life: life, maxLife: life
+            });
+        }
+
+        let cameraShakeIntensity = 0;
+        function triggerCameraShake(intensity) {
+            cameraShakeIntensity = intensity;
+        }
+
+        function updateHealthUI() {
+            document.getElementById('p1HpBar').style.width = `${players[1].hp}%`;
+            document.getElementById('p1HpText').innerText = `${players[1].hp} HP`;
+            document.getElementById('p2HpBar').style.width = `${players[2].hp}%`;
+            document.getElementById('p2HpText').innerText = `${players[2].hp} HP`;
+        }
+
+        function checkGameOver() {
+            if (players[1].hp <= 0 || players[2].hp <= 0) {
+                isGameOver = true;
+                const modal = document.getElementById('victoryModal');
+                const text = document.getElementById('winnerText');
+                const icon = document.getElementById('winnerTextIcon');
+                document.getElementById('statRounds').innerText = totalRounds;
+
+                if (players[1].hp <= 0 && players[2].hp <= 0) {
+                    text.innerText = "พินาศทั้งคู่! (เสมอ)";
+                    icon.innerText = "💀";
+                } else if (players[1].hp <= 0) {
+                    text.innerText = "P2 จักรวรรดิแมวแดง ชนะ!";
+                    text.className = "text-3xl font-black text-red-500 mb-2 uppercase tracking-wide glow-text-red";
+                    icon.innerText = "😼🎖️";
+                } else {
+                    text.innerText = "P1 พันธมิตรแมวเขียว ชนะ!";
+                    text.className = "text-3xl font-black text-lime-400 mb-2 uppercase tracking-wide glow-text-green";
+                    icon.innerText = "🪖🎖️";
+                }
+                setTimeout(() => modal.classList.remove('hidden'), 1200);
+            }
+        }
+
+        function nextTurn() {
+            totalRounds++;
+            currentTurn = currentTurn === 1 ? 2 : 1;
+            randomizeWind();
+            updateTurnUI();
+            isProjectilesActive = false;
+        }
+
+        function resetGame() {
+            players[1].hp = 100; players[2].hp = 100;
+            players[1].angle = 45; players[2].angle = 135;
+            players[1].power = 100; players[2].power = 100;
+            players[1].selectedWeapon = 'standard'; players[2].selectedWeapon = 'standard';
+
+            currentTurn = 1;
+            totalRounds = 0;
+            isGameOver = false;
+            isProjectilesActive = false;
+
+            active3DProjectiles.forEach(p => scene.remove(p.mesh));
+            particles3D.forEach(p => scene.remove(p.mesh));
+            active3DProjectiles = [];
+            particles3D = [];
+
+            updateHealthUI();
+            document.getElementById('victoryModal').classList.add('hidden');
+
+            scene.remove(terrainMesh);
+            buildTerrain();
+            updateTankPositions();
+
+            randomizeWind();
+            updateTurnUI();
+        }
+
+        const clock = new THREE.Clock();
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const delta = clock.getDelta();
+
+            // 1. Animate Searchlights
+            searchLights.forEach(sl => {
+                sl.time += sl.speed;
+                sl.target.position.x = sl.baseX + Math.sin(sl.time) * 45;
+                sl.target.position.z = Math.cos(sl.time) * 35;
+            });
+
+            // 2. Camera Shake Effect
+            if (cameraShakeIntensity > 0) {
+                camera.position.x = (Math.random() - 0.5) * cameraShakeIntensity;
+                camera.position.y = 55 + (Math.random() - 0.5) * cameraShakeIntensity;
+                cameraShakeIntensity *= 0.9;
+                if (cameraShakeIntensity < 0.05) cameraShakeIntensity = 0;
+            } else {
+                camera.position.set(0, 55, 125);
+            }
+
+            // 3. Projectile Motion Physics with Sub-stepping (prevents fast 1000% shells from skipping terrain)
+            for (let i = active3DProjectiles.length - 1; i >= 0; i--) {
+                const proj = active3DProjectiles[i];
+
+                const currentSpeed = Math.hypot(proj.vx, proj.vy, proj.vz);
+                const subSteps = Math.max(1, Math.ceil(currentSpeed * delta / 2.0));
+                const subDelta = delta / subSteps;
+
+                let exploded = false;
+
+                for (let s = 0; s < subSteps; s++) {
+                    proj.mesh.position.x += proj.vx * subDelta;
+                    proj.mesh.position.y += proj.vy * subDelta;
+                    proj.mesh.position.z += proj.vz * subDelta;
+
+                    proj.vy -= 9.8 * subDelta * 4.5; // Gravity
+                    proj.vx += wind * 0.015 * subDelta; // Wind drift
+
+                    // Smoke Trails
+                    if (Math.random() > 0.4) {
+                        createParticle3D(
+                            proj.mesh.position.x, proj.mesh.position.y, proj.mesh.position.z,
+                            (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.5,
+                            0xffffff, Math.random() * 0.7 + 0.3, 0.5
+                        );
+                    }
+
+                    // Check Expanded Limits (supports extreme 1000% power arcs)
+                    if (proj.mesh.position.x < -1000 || proj.mesh.position.x > 1000 || proj.mesh.position.y < -100) {
+                        scene.remove(proj.mesh);
+                        active3DProjectiles.splice(i, 1);
+                        exploded = true;
+                        break;
+                    }
+
+                    // Collision Detection with Ground Terrain
+                    const groundY = getTerrainHeight(proj.mesh.position.x, proj.mesh.position.z);
+                    if (proj.mesh.position.y <= groundY) {
+                        trigger3DExplosion(proj.mesh.position.x, proj.mesh.position.y, proj.mesh.position.z, proj.data);
+                        scene.remove(proj.mesh);
+                        active3DProjectiles.splice(i, 1);
+                        exploded = true;
+                        break;
+                    }
+                }
+
+                if (exploded) continue;
+            }
+
+            // Check Next Turn
+            if (isProjectilesActive && active3DProjectiles.length === 0 && particles3D.length < 5) {
+                if (!isGameOver) nextTurn();
+            }
+
+            // 4. Update Particle System
+            for (let i = particles3D.length - 1; i >= 0; i--) {
+                const pt = particles3D[i];
+                pt.mesh.position.x += pt.vx * delta;
+                pt.mesh.position.y += pt.vy * delta;
+                pt.mesh.position.z += pt.vz * delta;
+
+                pt.life -= delta;
+                pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+
+                if (pt.life <= 0) {
+                    scene.remove(pt.mesh);
+                    particles3D.splice(i, 1);
+                }
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // Keyboard Controls Shortcuts
+        window.addEventListener('keydown', (e) => {
+            if (isProjectilesActive || isGameOver) return;
+            const pid = currentTurn;
+            switch (e.key) {
+                case 'ArrowLeft': adjustAim(pid, 'angle', 1); break;
+                case 'ArrowRight': adjustAim(pid, 'angle', -1); break;
+                case 'ArrowUp': adjustAim(pid, 'power', 25); break;
+                case 'ArrowDown': adjustAim(pid, 'power', -25); break;
+                case ' ': fireCannon(pid); break;
+                case '1': selectWeapon(pid, 'standard'); break;
+                case '2': selectWeapon(pid, 'gas'); break;
+                case '3': selectWeapon(pid, 'cluster'); break;
+                case '4': selectWeapon(pid, 'nuke'); break;
+            }
+        });
+
+        // Initialize Game Window Load
+        window.onload = function() {
+            init3D();
+            randomizeWind();
+            updateTurnUI();
+            animate();
+        };
+    </script>
+</body>
+</html>
