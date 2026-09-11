@@ -35,7 +35,6 @@
             color: #ffffff;
         }
 
-        /* 3D Canvas Container */
         #canvas-container {
             position: absolute;
             top: 0;
@@ -56,7 +55,6 @@
             z-index: 1;
         }
 
-        /* Tactical UI Panels */
         .ui-panel {
             background: rgba(15, 23, 42, 0.85);
             backdrop-filter: blur(12px);
@@ -251,11 +249,11 @@
     <!-- Center Toast Alerts -->
     <div class="absolute inset-0 flex justify-center items-center pointer-events-none z-20">
         <div id="statusToast" class="bg-slate-900/95 text-yellow-300 px-6 py-2 rounded-lg border-2 border-yellow-400 text-base sm:text-xl font-bold shadow-[0_0_20px_rgba(234,179,8,0.7)] transform scale-90 opacity-0 transition-all duration-300">
-            พร้อมรบออนไลน์!
+            สนามรบสว่างสดใส พร้อมแรงยิงระดับ 1000%!
         </div>
     </div>
 
-    <!-- Separate Control Toolbars for P1 (Left) and P2 (Right) -->
+    <!-- Control Toolbars -->
     <div class="absolute bottom-0 w-full p-2 sm:p-4 z-10 flex flex-col md:flex-row justify-between items-end pointer-events-none gap-3">
         
         <!-- PLAYER 1 TOOLBAR (LEFT) -->
@@ -269,7 +267,6 @@
                 </span>
             </div>
 
-            <!-- Weapons Selection Grid P1 -->
             <div class="grid grid-cols-4 gap-1.5">
                 <button onclick="selectWeapon(1, 'standard')" id="p1-wpn-standard" class="weapon-btn active-p1 rounded-lg p-1.5 flex flex-col items-center">
                     <span class="text-lg sm:text-xl">💣</span>
@@ -289,7 +286,6 @@
                 </button>
             </div>
 
-            <!-- Targeting Sliders P1 -->
             <div class="bg-black/50 p-2 rounded-xl border border-lime-900/50 flex flex-col gap-2">
                 <div class="flex items-center gap-2">
                     <div class="w-28 text-xs font-bold text-gray-200">มุมยิง: <span id="p1AngleVal" class="text-yellow-400">45</span>°</div>
@@ -305,12 +301,10 @@
                 </div>
             </div>
 
-            <!-- Fire Action P1 -->
             <button id="p1FireBtn" onclick="fireCannon(1)" class="btn-fire-p1 w-full py-2 rounded-xl text-white font-black text-lg sm:text-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
                 <i class="fa-solid fa-crosshairs"></i> ยิงระเบิด! (P1)
             </button>
         </div>
-
 
         <!-- PLAYER 2 TOOLBAR (RIGHT) -->
         <div id="panel-p2" class="ui-panel ui-panel-p2 w-full md:w-[48%] rounded-2xl p-3 pointer-events-auto flex flex-col gap-2 transition-all duration-300 disabled-panel">
@@ -323,7 +317,6 @@
                 </span>
             </div>
 
-            <!-- Weapons Selection Grid P2 -->
             <div class="grid grid-cols-4 gap-1.5">
                 <button onclick="selectWeapon(2, 'standard')" id="p2-wpn-standard" class="weapon-btn active-p2 rounded-lg p-1.5 flex flex-col items-center">
                     <span class="text-lg sm:text-xl">💣</span>
@@ -343,7 +336,6 @@
                 </button>
             </div>
 
-            <!-- Targeting Sliders P2 -->
             <div class="bg-black/50 p-2 rounded-xl border border-red-900/50 flex flex-col gap-2">
                 <div class="flex items-center gap-2">
                     <div class="w-28 text-xs font-bold text-gray-200">มุมยิง: <span id="p2AngleVal" class="text-yellow-400">135</span>°</div>
@@ -359,7 +351,6 @@
                 </div>
             </div>
 
-            <!-- Fire Action P2 -->
             <button id="p2FireBtn" onclick="fireCannon(2)" class="btn-fire-p2 w-full py-2 rounded-xl text-white font-black text-lg sm:text-xl flex items-center justify-center gap-2 transition-transform active:scale-95">
                 <i class="fa-solid fa-crosshairs"></i> ยิงระเบิด! (P2)
             </button>
@@ -419,6 +410,7 @@
         let roomRef = null;
         let unsubscribeRoom = null;
         let lastProcessedFireTime = 0;
+        let turnEndingLock = false;
 
         // SoundFX Synthesizer
         class SoundFX {
@@ -492,6 +484,16 @@
         let isGameOver = false;
         let wind = 0;
 
+        // Helper for random positions
+        function getRandomSpawnPos() {
+            return {
+                p1X: Math.floor(Math.random() * -60) - 20, // -20 to -80
+                p1Z: Math.floor((Math.random() - 0.5) * 40), // -20 to 20
+                p2X: Math.floor(Math.random() * 60) + 20,   // 20 to 80
+                p2Z: Math.floor((Math.random() - 0.5) * 40)  // -20 to 20
+            };
+        }
+
         const players = {
             1: {
                 id: 1, name: 'P1 พันธมิตรแมวเขียว', color: 0x84cc16, darkColor: 0x3f6212,
@@ -516,14 +518,6 @@
         let particles3D = [];
         let searchLights = [];
 
-        // Helper function: Generate random tank spawn X-coordinates
-        function getRandomPositions() {
-            return {
-                p1X: Math.floor(-90 + Math.random() * 60), // Random between -90 and -30
-                p2X: Math.floor(30 + Math.random() * 60)   // Random between 30 and 90
-            };
-        }
-
         // ==================== LOBBY & FIRESTORE REALTIME SYNC ====================
         async function createRoom() {
             const inputId = document.getElementById('roomIdInput').value.trim().toUpperCase();
@@ -534,16 +528,16 @@
 
             document.getElementById('lobbyStatus').innerText = 'กำลังสร้างห้อง...';
 
+            const spawn = getRandomSpawnPos();
             const initialWind = (Math.random() * 8 - 4);
-            const spawns = getRandomPositions();
-
             const initialData = {
                 p1Connected: true,
                 p2Connected: false,
                 currentTurn: 1,
                 wind: initialWind,
                 p1Hp: 100, p2Hp: 100,
-                p1X: spawns.p1X, p2X: spawns.p2X,
+                p1X: spawn.p1X, p1Z: spawn.p1Z,
+                p2X: spawn.p2X, p2Z: spawn.p2Z,
                 p1Angle: 45, p1Power: 100, p1Wpn: 'standard',
                 p2Angle: 135, p2Power: 100, p2Wpn: 'standard',
                 lastFire: null,
@@ -596,20 +590,20 @@
 
                 document.getElementById('roomModal').classList.add('hidden');
 
-                // Sync HP, Turn, Wind, TotalRounds
+                // Sync HP, Turn, Wind
                 players[1].hp = data.p1Hp;
                 players[2].hp = data.p2Hp;
                 currentTurn = data.currentTurn;
                 wind = data.wind;
                 totalRounds = data.totalRounds || 0;
 
-                // Sync Randomized Tank Spawn Positions
-                if (data.p1X !== undefined && data.p2X !== undefined) {
-                    if (players[1].x !== data.p1X || players[2].x !== data.p2X) {
-                        players[1].x = data.p1X;
-                        players[2].x = data.p2X;
-                        updateTankPositions();
-                    }
+                // Sync Tank Positions
+                if (data.p1X !== undefined) {
+                    players[1].x = data.p1X;
+                    players[1].z = data.p1Z;
+                    players[2].x = data.p2X;
+                    players[2].z = data.p2Z;
+                    updateTankPositions();
                 }
 
                 // Sync opponent inputs
@@ -911,13 +905,13 @@
         function updateAimVisuals() {
             [1, 2].forEach(pid => {
                 const p = players[pid];
-                if (!p.barrelMesh || !p.mesh) return;
+                if (!p.barrelMesh) return;
 
                 const rad = (p.angle * Math.PI) / 180;
                 p.barrelMesh.rotation.x = -Math.sin(rad) * 0.8;
 
                 const aimLine = p.mesh.userData.aimLine;
-                if (aimLine && currentTurn === pid && !isProjectilesActive && !isGameOver) {
+                if (currentTurn === pid && !isProjectilesActive && !isGameOver) {
                     aimLine.visible = true;
 
                     const points = [];
@@ -947,13 +941,12 @@
 
                     aimLine.geometry.setFromPoints(points);
                     aimLine.computeLineDistances();
-                } else if (aimLine) {
+                } else {
                     aimLine.visible = false;
                 }
             });
         }
 
-        // Adjust Angle and Power (Syncing with Firestore)
         function adjustAim(pid, type, delta) {
             if (isProjectilesActive || pid !== currentTurn || pid !== myRole) return;
             const p = players[pid];
@@ -997,7 +990,10 @@
             const p1Tag = document.getElementById('p1StatusTag');
             const p2Tag = document.getElementById('p2StatusTag');
 
-            // Lock panels based on Role & Current Turn
+            const p1FireBtn = document.getElementById('p1FireBtn');
+            const p2FireBtn = document.getElementById('p2FireBtn');
+
+            // Disable panels based on role and turn
             if (myRole === 1) {
                 p2Panel.classList.add('disabled-panel');
                 if (isMyTurn && !isProjectilesActive) p1Panel.classList.remove('disabled-panel');
@@ -1008,13 +1004,16 @@
                 else p2Panel.classList.add('disabled-panel');
             }
 
+            p1FireBtn.disabled = !(myRole === 1 && isMyTurn && !isProjectilesActive);
+            p2FireBtn.disabled = !(myRole === 2 && isMyTurn && !isProjectilesActive);
+
             if (isP1) {
-                p1Tag.innerText = myRole === 1 ? (isMyTurn ? "ถึงตาคุณยิง!" : "รอคู่แข่ง...") : "ตาแมวเขียว...";
+                p1Tag.innerText = myRole === 1 ? (isMyTurn ? "ถึงตาคุณยิง!" : "กำลังยิง...") : "ตาแมวเขียว...";
                 p1Tag.className = "text-[10px] bg-lime-900 border border-lime-400 text-lime-300 px-2 py-0.5 rounded font-bold " + (isMyTurn && myRole===1 ? "animate-pulse" : "");
                 p2Tag.innerText = "รอตาเดิน...";
                 p2Tag.className = "text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-bold";
             } else {
-                p2Tag.innerText = myRole === 2 ? (isMyTurn ? "ถึงตาคุณยิง!" : "รอคู่แข่ง...") : "ตาแมวแดง...";
+                p2Tag.innerText = myRole === 2 ? (isMyTurn ? "ถึงตาคุณยิง!" : "กำลังยิง...") : "ตาแมวแดง...";
                 p2Tag.className = "text-[10px] bg-red-900 border border-red-400 text-red-300 px-2 py-0.5 rounded font-bold " + (isMyTurn && myRole===2 ? "animate-pulse" : "");
                 p1Tag.innerText = "รอตาเดิน...";
                 p1Tag.className = "text-[10px] bg-slate-800 border border-slate-700 text-slate-400 px-2 py-0.5 rounded font-bold";
@@ -1027,22 +1026,10 @@
             updateAimVisuals();
         }
 
-        function showToast(msg) {
-            const toast = document.getElementById('statusToast');
-            toast.innerText = msg;
-            toast.classList.remove('scale-90', 'opacity-0');
-            toast.classList.add('scale-100', 'opacity-100');
-            setTimeout(() => {
-                toast.classList.remove('scale-100', 'opacity-100');
-                toast.classList.add('scale-90', 'opacity-0');
-            }, 2000);
-        }
-
-        // Local Fire Action triggers network state write
         function fireCannon(pid) {
             if (isProjectilesActive || isGameOver || pid !== currentTurn || pid !== myRole) return;
 
-            // Immediately lock local turn to prevent double clicks
+            // Lock controls immediately
             isProjectilesActive = true;
             updateTurnUI();
 
@@ -1057,7 +1044,6 @@
             });
         }
 
-        // Execute Fire Action when Firestore update arrives
         function executeFireFromNetwork(fireData) {
             const pid = fireData.pid;
             const p = players[pid];
@@ -1068,6 +1054,7 @@
 
             sfx.playShoot();
             isProjectilesActive = true;
+            turnEndingLock = false;
             updateTurnUI();
 
             const wpn = WEAPONS[p.selectedWeapon];
@@ -1249,12 +1236,12 @@
         function resetGame() {
             if (!roomRef) return;
 
+            const spawn = getRandomSpawnPos();
             const initialWind = (Math.random() * 8 - 4);
-            const spawns = getRandomPositions();
-
             roomRef.update({
                 p1Hp: 100, p2Hp: 100,
-                p1X: spawns.p1X, p2X: spawns.p2X,
+                p1X: spawn.p1X, p1Z: spawn.p1Z,
+                p2X: spawn.p2X, p2Z: spawn.p2Z,
                 p1Angle: 45, p1Power: 100, p1Wpn: 'standard',
                 p2Angle: 135, p2Power: 100, p2Wpn: 'standard',
                 currentTurn: 1,
@@ -1265,6 +1252,7 @@
 
             isGameOver = false;
             isProjectilesActive = false;
+            turnEndingLock = false;
 
             active3DProjectiles.forEach(p => scene.remove(p.mesh));
             particles3D.forEach(p => scene.remove(p.mesh));
@@ -1346,23 +1334,27 @@
                 if (exploded) continue;
             }
 
-            // Check End of Turn (Triggers turn change as soon as active projectiles reach 0)
-            if (isProjectilesActive && active3DProjectiles.length === 0) {
-                isProjectilesActive = false;
-                if (!isGameOver && myRole === currentTurn && roomRef) {
-                    const nextTurnPlayer = currentTurn === 1 ? 2 : 1;
-                    const newWind = (Math.random() * 8 - 4);
-                    roomRef.update({
-                        p1Hp: players[1].hp,
-                        p2Hp: players[2].hp,
-                        currentTurn: nextTurnPlayer,
-                        wind: newWind,
-                        totalRounds: totalRounds + 1
-                    });
-                }
+            // Turn Switching Logic
+            if (isProjectilesActive && active3DProjectiles.length === 0 && !turnEndingLock) {
+                turnEndingLock = true;
+                
+                setTimeout(() => {
+                    isProjectilesActive = false;
+                    if (!isGameOver && myRole === currentTurn && roomRef) {
+                        const nextTurnPlayer = currentTurn === 1 ? 2 : 1;
+                        const newWind = (Math.random() * 8 - 4);
+                        roomRef.update({
+                            p1Hp: players[1].hp,
+                            p2Hp: players[2].hp,
+                            currentTurn: nextTurnPlayer,
+                            wind: newWind,
+                            totalRounds: totalRounds + 1
+                        });
+                    }
+                }, 800);
             }
 
-            // Update Particles (Visuals only, no longer blocks turn transition)
+            // Update Particles
             for (let i = particles3D.length - 1; i >= 0; i--) {
                 const pt = particles3D[i];
                 pt.mesh.position.x += pt.vx * delta;
@@ -1387,7 +1379,7 @@
             renderer.setSize(window.innerWidth, window.innerHeight);
         }
 
-        // Keyboard Controls Shortcuts
+        // Keyboard Controls
         window.addEventListener('keydown', (e) => {
             if (isProjectilesActive || isGameOver || myRole !== currentTurn) return;
             const pid = currentTurn;
